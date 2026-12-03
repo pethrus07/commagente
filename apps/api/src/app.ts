@@ -19,6 +19,7 @@ import { saudeDosWorkers } from './core/saude.js'
 import { adminRotas } from './features/admin/admin.rotas.js'
 import { agendamentosRotas } from './features/agendamentos/agendamentos.rotas.js'
 import { authRotas } from './features/auth/auth.rotas.js'
+import { privacidadeRotas } from './features/privacidade/privacidade.rotas.js'
 import { campanhasRotas } from './features/campanhas/campanhas.rotas.js'
 import { conhecimentoRotas } from './features/conhecimento/conhecimento.rotas.js'
 import { contatosRotas } from './features/contatos/contatos.rotas.js'
@@ -180,6 +181,7 @@ export async function criarApp(opcoes: OpcoesApp = {}): Promise<FastifyInstance>
   await app.register(tenantRotas)
   await app.register(midiaRotas)
   await app.register(inteligenciaRotas)
+  await app.register(privacidadeRotas)
 
   return app
 }

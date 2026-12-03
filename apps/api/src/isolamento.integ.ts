@@ -43,6 +43,8 @@ const POR_ID: Caso[] = [
   ['DELETE', '/conhecimento/:conhecimento'],
   ['GET', '/contatos/:contato'],
   ['PATCH', '/contatos/:contato', { dna: {} }],
+  ['GET', '/contatos/:contato/dados'],
+  ['DELETE', '/contatos/:contato'],
   ['POST', '/contatos/:contato/tags', { tagId: ':tagDeB' }],
   ['DELETE', '/contatos/:contato/tags/:tag'],
   ['DELETE', '/midia/:midia'],
@@ -112,6 +114,7 @@ const LISTAS: Caso[] = [
 const SO_DO_PROPRIO: string[] = [
   'OPTIONS *', 'GET /health', 'GET /ready',
   'POST /auth/login', 'GET /auth/eu', 'POST /auth/aceitar-termos', 'POST /auth/trocar-senha',
+  'GET /privacidade',
   'GET /admin/tenants', 'POST /admin/tenants', 'GET /admin/tenants/:id/usuarios', 'POST /admin/tenants/:id/redefinir-senha',
   'GET /webhook', 'GET /webhook/:segredo', 'POST /webhook', 'POST /webhook/:segredo',
   'POST /contatos', 'POST /contatos/importar', 'POST /tags', 'POST /conhecimento', 'POST /conhecimento/importar-documento',
