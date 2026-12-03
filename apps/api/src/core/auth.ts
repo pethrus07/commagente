@@ -8,6 +8,8 @@ export interface TokenUsuario {
   tenantId: string | null // null = super-admin (sem tenant)
   papel: Papel
   email: string
+  /** versão da sessão: muda quando a senha muda, e o token antigo deixa de valer */
+  v?: number
 }
 
 // tipa req.user (populado por req.jwtVerify)
@@ -47,14 +49,14 @@ export function autenticar(
         done,
       )
     })
-    .catch(() => reply.code(401).send({ ok: false, erro: 'nao_autenticado' }))
+    .catch(() => reply.code(401).send({ ok: false, erro: 'Sessão expirada. Entre de novo.', codigo: 'nao_autenticado' }))
 }
 
 // exige um papel específico (ex.: super-admin nas rotas /admin)
 export function exigirPapel(...papeis: Papel[]) {
   return async (req: FastifyRequest, reply: FastifyReply) => {
     if (!papeis.includes(req.user.papel)) {
-      return reply.code(403).send({ ok: false, erro: 'sem_permissao' })
+      return reply.code(403).send({ ok: false, erro: 'Você não tem permissão para isso.', codigo: 'sem_permissao' })
     }
   }
 }

@@ -5,9 +5,9 @@
 //   npx tsx scripts/backfill-rag.mts
 // Idempotente: só toca no que precisa. Exige EMBEDDINGS_PROVIDER=openai (ou IA_PROVIDER=openai).
 import 'dotenv/config'
-import { db } from '../src/core/db'
-import { embeddings } from '../src/core/embeddings'
-import { reindexar } from '../src/features/conhecimento/conhecimento.caso-uso'
+import { db } from '../src/core/db.js'
+import { embeddings } from '../src/core/embeddings/index.js'
+import { reindexar } from '../src/features/conhecimento/conhecimento.caso-uso.js'
 
 if (!embeddings.semantico) {
   console.error(

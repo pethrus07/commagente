@@ -21,13 +21,12 @@ export async function seedInicial() {
     console.log(`[seed] super-admin criado: ${email}`)
   }
 
-  // 1º tenant de exemplo (para a demo e para os testes) + admin próprio.
-  // NUNCA em produção: 'demo123' é público (no repo/docs) → seria um login válido semeado.
+  // Tenant de exemplo (demo/E2E) + admin próprio. A senha dele é PÚBLICA (está no repo), então só
+  // nasce quando pedido de forma explícita com SEED_DEMO=1, e nunca em produção. Antes bastava
+  // esquecer o NODE_ENV=production no servidor para existir um login válido de senha conhecida.
+  if (!config.seedDemo) return
   const demoEmail = 'demo@zapagente.local'
-  const demoExiste =
-    process.env.NODE_ENV === 'production'
-      ? true // trata como "já existe" → não cria em prod
-      : await db.usuario.findUnique({ where: { email: demoEmail } })
+  const demoExiste = await db.usuario.findUnique({ where: { email: demoEmail } })
   if (!demoExiste) {
     const t = await db.tenant.create({ data: { nome: 'Cliente Demo' } })
     await db.usuario.create({

@@ -1,5 +1,6 @@
 // ⚙️/🔌 O worker do motor anti-bloqueio: tira da fila e envia no ritmo humano.
 import { config } from '../../core/config.js'
+import { bater, declararWorker } from '../../core/saude.js'
 import { enviarDocumento, enviarTexto } from '../envio/envio.caso-uso.js'
 import { dentroDaJanela, intervaloEnvioMs, temBudget, tetoDiarioPorEstagio } from './fila.dominio.js'
 import { filaRepo } from './fila.repo.js'
@@ -47,7 +48,7 @@ const ABANDONO_CHIP_OFFLINE_MS = 24 * 60 * 60_000 // 24h fora do ar → item aba
 
 let rodando = false
 
-async function tick() {
+export async function tick() {
   // SINGLE-FLIGHT ESTRITO: nunca roda dois ticks ao mesmo tempo. (O watchdog antigo, que abria um
   // 2º ciclo por cima do 1º após 90s, ERA a causa da duplicação: dois loops pegavam o mesmo item.)
   // Não pode congelar: cada request à Evolution tem timeout de 30s (evolution.client), então um
@@ -153,6 +154,7 @@ async function tick() {
     }
   } finally {
     rodando = false
+    bater('fila') // só bate quando uma volta TERMINA: volta presa aparece no /ready
   }
 }
 
@@ -161,6 +163,7 @@ export function iniciarWorker(intervaloMs = 3000) {
   // órfãos que surgem em runtime. Não precisa mais de um reaper de boot separado.
   // .catch obrigatório: sem ele, um erro transitório de DB dentro do tick vira
   // unhandled rejection e derruba o processo (Node ≥15). O worker deve ser resiliente.
+  declararWorker('fila', Math.max(120_000, intervaloMs * 20)) // um envio com bolhas leva dezenas de segundos
   setInterval(() => {
     tick().catch((e) => console.error('[fila] tick falhou (ignorado):', e))
   }, intervaloMs)

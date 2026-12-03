@@ -4,6 +4,7 @@
 // Quem chama é o WORKER DA FILA, nunca o harness direto: o ritmo é decidido em features/fila.
 import { conferirDono } from '../../core/contexto.js'
 import { ErroHttp } from '../../core/erros.js'
+import { esperar } from '../../core/espera.js'
 import { whatsapp } from '../../core/evolution/index.js'
 import type { PortaWhatsApp } from '../../core/evolution/porta-whatsapp.js'
 import { envioRepo } from './envio.repo.js'
@@ -67,7 +68,7 @@ export async function enviarTexto(
     } catch (e) {
       console.error('[envio] presença falhou (ignorado):', (e as Error).message.slice(0, 120))
     }
-    await new Promise((r) => setTimeout(r, ms))
+    await esperar(ms)
 
     try {
       const { providerMsgId } = await wa.enviarTexto(instancia, telefone, parte)
@@ -95,7 +96,7 @@ export async function enviarTexto(
 
     // pausa curta entre bolhas (além do "digitando…") — ritmo de quem manda em sequência
     if (i < partes.length - 1) {
-      await new Promise((r) => setTimeout(r, 600 + Math.floor(Math.random() * 900)))
+      await esperar(600 + Math.floor(Math.random() * 900))
     }
   }
   return { providerMsgId: ultimoId, telefone, bolhasEnviadas: enviadas, missaoId: missaoId ?? null }
