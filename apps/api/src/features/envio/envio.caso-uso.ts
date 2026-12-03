@@ -11,17 +11,43 @@ import { envioRepo } from './envio.repo.js'
 
 const wa: PortaWhatsApp = whatsapp
 
-// Envio MANUAL (rota /envio): valida que o número é do tenant da requisição.
-// O worker usa enviarTexto direto (sem contexto de request → sem esse check).
+// Envio MANUAL (rota /envio): o operador escreve pelo painel. Três conferências antes de sair:
+//  1. o número é do tenant da requisição;
+//  2. se veio `missaoId`, a missão é DO MESMO TENANT, deste número e deste contato. Sem isto um
+//     tenant gravava texto no histórico da missão de outro (que a IA lê como fala dela);
+//  3. opt-out: quem pediu para parar não recebe, a não ser que o operador confirme na hora
+//     (ex.: está respondendo uma pergunta do próprio contato). A exceção fica registrada.
+// O worker usa enviarTexto direto (sem contexto de request → sem estes checks).
 export async function enviarTextoManual(
   numeroId: string,
   telefone: string,
   texto: string,
   missaoId?: string,
+  confirmarOptOut = false,
 ) {
   const numero = await envioRepo.buscarNumero(numeroId)
   if (!numero) throw new ErroHttp(404, 'Número não encontrado')
   await conferirDono(numero.tenantId)
+
+  if (missaoId) {
+    const missao = await envioRepo.buscarMissao(missaoId)
+    // 404 igual para "não existe" e "é de outro tenant": não revela o que existe do lado de lá
+    if (!missao || missao.tenantId !== numero.tenantId) throw new ErroHttp(404, 'Missão não encontrada')
+    if (missao.numeroId !== numero.id) throw new ErroHttp(400, 'Esta conversa é de outro número.')
+    if (missao.contato.telefone !== telefone) throw new ErroHttp(400, 'O telefone não é o do contato desta conversa.')
+  }
+
+  const contato = await envioRepo.acharContato(numero.tenantId, telefone)
+  if (contato?.optOut) {
+    if (!confirmarOptOut) {
+      throw new ErroHttp(
+        409,
+        'Este contato pediu para não receber mensagens. Envie só se ele mesmo voltou a falar com você.',
+        'contato_opt_out',
+      )
+    }
+    await envioRepo.registrarEvento(numero.tenantId, missaoId ?? null, 'envio_manual_opt_out', { contatoId: contato.id })
+  }
   return enviarTexto(numeroId, telefone, texto, missaoId)
 }
 

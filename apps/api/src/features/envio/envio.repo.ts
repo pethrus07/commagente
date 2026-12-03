@@ -1,10 +1,29 @@
 // 🔌 Infraestrutura — persistência do executor (Prisma).
-import type { StatusEnvio } from '@prisma/client'
+import type { Prisma, StatusEnvio } from '@prisma/client'
 import { db } from '../../core/db.js'
 
 export const envioRepo = {
   buscarNumero(id: string) {
     return db.numeroWhatsapp.findUnique({ where: { id } })
+  },
+
+  // missão + telefone do contato, para o envio manual conferir a quem ela pertence
+  buscarMissao(id: string) {
+    return db.missao.findUnique({
+      where: { id },
+      select: { id: true, tenantId: true, numeroId: true, contato: { select: { telefone: true } } },
+    })
+  },
+
+  acharContato(tenantId: string, telefone: string) {
+    return db.contato.findUnique({
+      where: { tenantId_telefone: { tenantId, telefone } },
+      select: { id: true, optOut: true },
+    })
+  },
+
+  registrarEvento(tenantId: string, missaoId: string | null, tipo: string, dados: Prisma.InputJsonValue) {
+    return db.evento.create({ data: { tenantId, missaoId, tipo, dados } })
   },
 
   upsertContato(tenantId: string, telefone: string) {
