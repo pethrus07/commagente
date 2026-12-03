@@ -54,6 +54,6 @@ test('mobile: hambúrguer abre o drawer da sidebar', async ({ page }, info) => {
   await login(page)
   await page.getByRole('button', { name: 'Abrir menu' }).click()
   await page.waitForTimeout(300)
-  await expect(page.getByText('assistente WhatsApp')).toBeVisible()
+  await expect(page.getByText('atendente de WhatsApp')).toBeVisible()
   await page.screenshot({ path: shot(info, 'mobile-drawer.png') })
 })

@@ -16,7 +16,7 @@ export async function login(page: Page, email = LOGIN.email, senha = LOGIN.senha
     await page.locator('input[type=checkbox]').first().check()
     await page.getByRole('button', { name: /Aceitar e continuar/ }).click()
   }
-  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Início', level: 1 })).toBeVisible()
 }
 
 // No mobile a sidebar é um drawer — abre pelo hambúrguer antes de navegar. No desktop, no-op.

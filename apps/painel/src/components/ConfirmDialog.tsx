@@ -5,7 +5,7 @@
  */
 import { useState, type ReactNode } from 'react'
 import { AlertTriangle } from 'lucide-react'
-import { Button, Card } from '../lib/ui'
+import { Button, Modal } from '../lib/ui'
 
 export function ConfirmDialog({
   titulo,
@@ -30,31 +30,25 @@ export function ConfirmDialog({
     }
   }
   return (
-    <div
-      className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-sm"
-      onClick={() => !processando && onFechar()}
+    <Modal
+      titulo={titulo}
+      onFechar={onFechar}
+      travada={processando}
+      icone={
+        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-500/15 text-rose-500" aria-hidden>
+          <AlertTriangle className="h-5 w-5" />
+        </div>
+      }
     >
-      <div className="w-full max-w-md" onClick={(e) => e.stopPropagation()}>
-        <Card className="p-6">
-          <div className="flex items-start gap-3">
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-500/15 text-rose-400">
-              <AlertTriangle className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <h3 className="font-semibold text-content">{titulo}</h3>
-              <div className="mt-1 text-sm text-muted">{mensagem}</div>
-            </div>
-          </div>
-          <div className="mt-5 flex justify-end gap-2">
-            <Button variant="ghost" onClick={onFechar} disabled={processando}>
-              Cancelar
-            </Button>
-            <Button variant="danger" onClick={confirmar} loading={processando}>
-              {confirmarLabel}
-            </Button>
-          </div>
-        </Card>
+      <div className="text-sm text-muted">{mensagem}</div>
+      <div className="mt-5 flex flex-wrap justify-end gap-2">
+        <Button variant="ghost" onClick={onFechar} disabled={processando}>
+          Cancelar
+        </Button>
+        <Button variant="danger" onClick={confirmar} loading={processando}>
+          {confirmarLabel}
+        </Button>
       </div>
-    </div>
+    </Modal>
   )
 }

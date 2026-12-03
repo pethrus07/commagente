@@ -198,7 +198,7 @@ export interface Stats {
   totalContatos: number
   numeros: { total: number; conectados: number }
   mensagensHoje: number
-  alertas: { tipo: string; mensagem: string }[] // vigia: saúde/silêncio dos números
+  alertas: Alerta[] // o que precisa de atenção agora (cliente sem resposta, WhatsApp fora, falha de envio…)
 }
 
 export interface QrResposta {
@@ -280,6 +280,23 @@ export interface RelatorioCampanha {
   porEstado: Record<string, number>
   camposFatos: string[]
   linhas: RelatorioLinha[]
+}
+
+// Alerta do painel. `critico` = tem cliente esperando ou mensagem que não saiu; `ir` = onde resolver.
+export interface Alerta {
+  tipo: string
+  mensagem: string
+  gravidade?: 'critico' | 'aviso'
+  ir?: 'escalados' | 'numeros' | 'missoes'
+}
+
+export interface UsuarioDoTenant {
+  id: string
+  email: string
+  papel: 'super_admin' | 'admin_tenant' | 'operador'
+  precisaTrocarSenha: boolean
+  senhaTrocadaEm: string | null
+  criadoEm: string
 }
 
 export interface TenantResumo {

@@ -6,12 +6,15 @@
  * continuariam exibindo os dados do tenant anterior.
  */
 import { CheckCircle2, Menu, XCircle } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { AlertasGlobais, EstadoDoWhatsApp } from './components/Saude'
 import { Sidebar, type Page } from './components/Sidebar'
 import { TermosModal } from './components/TermosModal'
+import { TrocaObrigatoria } from './components/TrocarSenha'
 import { api } from './lib/api'
 import { auth, type TenantSel, type UsuarioSessao } from './lib/auth'
 import { useToasts } from './lib/toast'
+import type { Stats } from './lib/types'
 import { cn } from './lib/ui'
 import { Campanhas } from './pages/Campanhas'
 import { DNA } from './pages/DNA'
@@ -32,33 +35,66 @@ import { Tenants } from './pages/Tenants'
 type Rota = { page: Page } | { page: 'missao'; id: string }
 
 const TITULOS: Record<Page, { t: string; s: string }> = {
-  dashboard: { t: 'Dashboard', s: 'Visão geral do assistente' },
+  dashboard: { t: 'Início', s: 'Como está o seu atendimento agora' },
   inteligencia: { t: 'Inteligência', s: 'Pergunte qualquer coisa sobre os dados da conta' },
   missoes: { t: 'Missões', s: 'Conversas conduzidas pela IA' },
-  campanhas: { t: 'Campanhas', s: 'A mesma missão disparada pra vários contatos' },
-  programadas: { t: 'Programadas', s: 'Missões que disparam sozinhas na data de cada cliente' },
-  escalados: { t: 'Escalados', s: 'Conversas que a IA entregou pra você' },
-  contatos: { t: 'Contatos', s: 'Leads e clientes (CRM)' },
-  tags: { t: 'Tags', s: 'Rótulos que viram conhecimento pra IA sobre o contato' },
+  campanhas: { t: 'Campanhas', s: 'A mesma missão enviada para vários contatos' },
+  programadas: { t: 'Programadas', s: 'Missões que começam sozinhas na data de cada cliente' },
+  escalados: { t: 'Escalados', s: 'Conversas que precisam de você' },
+  contatos: { t: 'Contatos', s: 'Seus clientes e interessados' },
+  tags: { t: 'Tags', s: 'Etiquetas que ajudam a IA a conhecer cada contato' },
   dna: { t: 'DNA', s: 'O que a IA sabe e pode afirmar sobre a empresa' },
-  voz: { t: 'Voz & estilo', s: 'Como a IA fala — a voz da marca e o jeito de escrever' },
-  biblioteca: { t: 'Biblioteca', s: 'Arquivos que a IA envia (catálogo, cardápio, tabela, áudio, apresentação…)' },
-  numeros: { t: 'Números', s: 'Chips conectados via Evolution' },
-  tenants: { t: 'Tenants', s: 'Clientes da plataforma' },
+  voz: { t: 'Voz e estilo', s: 'Como a IA fala: a voz da marca e o jeito de escrever' },
+  biblioteca: { t: 'Biblioteca', s: 'Arquivos que a IA pode enviar (catálogo, cardápio, tabela, áudio)' },
+  numeros: { t: 'WhatsApp', s: 'Os números ligados ao seu atendimento' },
+  tenants: { t: 'Clientes', s: 'Contas da plataforma' },
+}
+
+// ── Endereço por página (#/missoes, #/conversa/<id>) ──────────
+// Sem biblioteca de rotas: o endereço fica no `hash`. Com isso o botão Voltar do navegador
+// funciona, recarregar a página não joga a pessoa de volta para o Início, e dá para mandar o
+// link de uma conversa.
+const PAGINAS = Object.keys(TITULOS) as Page[]
+function lerRota(): Rota {
+  const [, pagina, id] = window.location.hash.split('/')
+  if (pagina === 'conversa' && id) return { page: 'missao', id }
+  if (pagina === 'inicio') return { page: 'dashboard' }
+  return PAGINAS.includes(pagina as Page) ? { page: pagina as Page } : { page: 'dashboard' }
+}
+function enderecoDe(r: Rota): string {
+  if (r.page === 'missao') return `#/conversa/${r.id}`
+  return r.page === 'dashboard' ? '#/inicio' : `#/${r.page}`
 }
 
 export default function App() {
-  const [rota, setRota] = useState<Rota>({ page: 'dashboard' })
+  const [rota, setRotaInterna] = useState<Rota>(lerRota)
   const [menuAberto, setMenuAberto] = useState(false) // drawer da sidebar no celular
   const [usuario, setUsuario] = useState<UsuarioSessao | null>(auth.usuario())
   const [tenantSel, setTenantSel] = useState<TenantSel | null>(auth.tenantSel())
+  const [stats, setStats] = useState<Stats | null>(null)
   const toasts = useToasts()
   const pageAtual: Page = rota.page === 'missao' ? 'missoes' : rota.page
   const titulo = TITULOS[pageAtual]
 
+  const setRota = useCallback((r: Rota) => {
+    const destino = enderecoDe(r)
+    if (window.location.hash !== destino) window.location.hash = destino // dispara o hashchange
+    else setRotaInterna(r)
+  }, [])
+  useEffect(() => {
+    const aoMudar = () => setRotaInterna(lerRota())
+    window.addEventListener('hashchange', aoMudar)
+    return () => window.removeEventListener('hashchange', aoMudar)
+  }, [])
+
+  useEffect(() => {
+    document.title = usuario ? `${titulo.t} · Commagente` : 'Entrar · Commagente'
+  }, [titulo.t, usuario])
+
   // logout / token expirado (401) → volta pra tela de login
   useEffect(() => {
     auth.onSair(() => setUsuario(null))
+    auth.onExigirTrocaDeSenha(() => setUsuario(auth.usuario()))
     // sincroniza o usuário com o servidor (sessão antiga em cache pode não ter o
     // aceite de termos) — assim o modal não reaparece pra quem já aceitou.
     if (auth.usuario()) {
@@ -72,68 +108,97 @@ export default function App() {
     }
   }, [])
 
+  const dentro = !!usuario && !usuario.precisaTrocarSenha
+  // Saúde do atendimento (WhatsApp conectado, cliente esperando, falha de envio): uma leitura só,
+  // a cada 10 s, que alimenta o topo de TODAS as telas e o contador do menu.
+  useEffect(() => {
+    if (!dentro) return
+    let vivo = true
+    const ler = () => api.stats().then((s) => vivo && setStats(s)).catch(() => {})
+    ler()
+    const t = setInterval(ler, 10_000)
+    return () => {
+      vivo = false
+      clearInterval(t)
+    }
+  }, [dentro, tenantSel])
+
   const sair = () => {
     auth.sair()
     setTenantSel(null)
+    setStats(null)
     setRota({ page: 'dashboard' })
   }
 
   const trocarTenant = (t: TenantSel | null) => {
     auth.setTenantSel(t)
     setTenantSel(t)
+    setStats(null)
     setRota({ page: 'dashboard' })
   }
 
   // rótulo do tenant em foco (para o super-admin saber o que está vendo)
-  const escopo = usuario?.papel === 'super_admin' ? tenantSel?.nome ?? 'Tenant padrão' : null
+  const escopo = usuario?.papel === 'super_admin' ? tenantSel?.nome ?? 'Conta padrão' : null
 
   return (
     <>
       {!usuario ? (
         <Login onEntrar={setUsuario} />
+      ) : usuario.precisaTrocarSenha ? (
+        <TrocaObrigatoria onTrocar={setUsuario} onSair={sair} />
       ) : (
         <>
           {/* aceite de termos obrigatório no 1º acesso (não vale p/ o super-admin/plataforma) */}
           {usuario.papel !== 'super_admin' && !usuario.aceitouTermos && (
             <TermosModal onAceitar={setUsuario} onSair={sair} />
           )}
+          <a href="#conteudo" className="so-leitor">Pular para o conteúdo</a>
           <div className="flex h-screen">
           <Sidebar
             atual={pageAtual}
             onNavegar={(p) => setRota({ page: p })}
             usuario={usuario}
             onSair={sair}
+            onUsuario={setUsuario}
             tenantSel={tenantSel}
             onTrocarTenant={trocarTenant}
             mobileAberta={menuAberto}
             onFechar={() => setMenuAberto(false)}
+            escalados={stats?.missoesPorEstado.escalada ?? 0}
           />
 
           <div className="flex min-w-0 flex-1 flex-col">
-            <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-5 md:px-8">
-              <div className="flex min-w-0 items-center gap-3">
+            <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-4 md:px-8 md:py-5">
+              <div className="flex min-w-0 items-center gap-2">
                 <button
                   onClick={() => setMenuAberto(true)}
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-surface2 hover:text-content md:hidden"
+                  className="-ml-2 grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-surface2 hover:text-content md:hidden"
                   aria-label="Abrir menu"
                 >
                   <Menu className="h-5 w-5" />
                 </button>
                 <div className="min-w-0">
                   <h1 className="truncate text-lg font-semibold tracking-tight text-content">{titulo.t}</h1>
-                  <p className="truncate text-sm text-muted">{titulo.s}</p>
+                  <p className="hidden truncate text-sm text-muted sm:block">{titulo.s}</p>
                 </div>
               </div>
-              {escopo && (
-                <span className="rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-700 dark:text-indigo-300">
-                  {escopo}
-                </span>
-              )}
+              <div className="flex shrink-0 items-center gap-2">
+                {escopo && (
+                  <span className="hidden rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-700 sm:inline dark:text-indigo-200">
+                    {escopo}
+                  </span>
+                )}
+                {/* o estado da conexão do WhatsApp fica à vista em todas as telas */}
+                <EstadoDoWhatsApp stats={stats} onIr={() => setRota({ page: 'numeros' })} />
+              </div>
             </header>
 
+            {/* cliente sem resposta, mensagem que não saiu, WhatsApp fora: aparece em qualquer tela */}
+            <AlertasGlobais stats={stats} paginaAtual={pageAtual} onIr={(p) => setRota({ page: p })} />
+
             {/* key por tenant: trocar de tenant remonta e recarrega as páginas */}
-            <main key={tenantSel?.id ?? 'padrao'} className="flex-1 overflow-y-auto p-4 md:p-8">
-              {rota.page === 'tenants' && <Tenants onVerTenant={trocarTenant} />}
+            <main id="conteudo" tabIndex={-1} key={tenantSel?.id ?? 'padrao'} className="flex-1 overflow-y-auto p-4 outline-none md:p-8">
+              {rota.page === 'tenants' && usuario.papel === 'super_admin' && <Tenants onVerTenant={trocarTenant} />}
               {rota.page === 'dashboard' && <Dashboard onIr={(p) => setRota({ page: p })} />}
               {rota.page === 'inteligencia' && <Inteligencia />}
               {rota.page === 'numeros' && <Numeros />}
@@ -153,19 +218,20 @@ export default function App() {
         </>
       )}
 
-      {/* toaster (sempre montado, inclusive no login) */}
-      <div className="fixed bottom-6 right-6 z-[100] flex flex-col gap-2">
+      {/* toaster (sempre montado, inclusive no login). role=status: o leitor de tela anuncia. */}
+      <div className="pointer-events-none fixed inset-x-4 bottom-4 z-[100] flex flex-col items-stretch gap-2 sm:inset-x-auto sm:bottom-6 sm:right-6 sm:items-end" role="status" aria-live="polite">
         {toasts.map((t) => (
           <div
             key={t.id}
+            role={t.tipo === 'erro' ? 'alert' : undefined}
             className={cn(
-              'flex items-center gap-2.5 rounded-xl border px-4 py-3 text-sm shadow-xl',
+              'pointer-events-auto flex max-w-md items-center gap-2.5 rounded-xl border px-4 py-3 text-sm shadow-xl backdrop-blur',
               t.tipo === 'ok'
-                ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-200'
-                : 'border-rose-500/30 bg-rose-500/15 text-rose-700 dark:text-rose-200',
+                ? 'border-emerald-500/40 bg-emerald-50 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100'
+                : 'border-rose-500/40 bg-rose-50 text-rose-900 dark:bg-rose-950 dark:text-rose-100',
             )}
           >
-            {t.tipo === 'ok' ? <CheckCircle2 className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}
+            {t.tipo === 'ok' ? <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden /> : <XCircle className="h-4 w-4 shrink-0" aria-hidden />}
             {t.msg}
           </div>
         ))}

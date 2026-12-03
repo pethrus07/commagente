@@ -25,41 +25,78 @@ import type {
   TagResumo,
   TenantConfig,
   TenantResumo,
+  UsuarioDoTenant,
 } from './types'
 
 const BASE = '/api' // proxy do Vite -> API Fastify (:3000)
 
+/** Erro vindo da API: `message` é a frase pronta para a pessoa; `codigo` é estável para o código reagir. */
+export class ErroApi extends Error {
+  status: number
+  codigo?: string
+  constructor(mensagem: string, status: number, codigo?: string) {
+    super(mensagem)
+    this.name = 'ErroApi'
+    this.status = status
+    this.codigo = codigo
+  }
+}
+
 async function req<T>(path: string, opts: RequestInit = {}): Promise<T> {
   const token = auth.token()
   const tenant = auth.tenantSel() // super-admin visualizando um tenant
-  const res = await fetch(BASE + path, {
-    headers: {
-      // só declara JSON quando há corpo — DELETE/GET sem body + content-type
-      // faz o Fastify recusar (400 "body cannot be empty")
-      ...(opts.body != null ? { 'content-type': 'application/json' } : {}),
-      ...(token ? { authorization: `Bearer ${token}` } : {}),
-      ...(tenant ? { 'x-tenant-id': tenant.id } : {}),
-    },
-    ...opts,
-  })
-  if (res.status === 401) {
-    auth.sair() // token expirou/ inválido → derruba pra tela de login
-    throw new Error('Sessão expirada — faça login novamente.')
+  let res: Response
+  try {
+    res = await fetch(BASE + path, {
+      headers: {
+        // só declara JSON quando há corpo — DELETE/GET sem body + content-type
+        // faz o Fastify recusar (400 "body cannot be empty")
+        ...(opts.body != null ? { 'content-type': 'application/json' } : {}),
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+        ...(tenant ? { 'x-tenant-id': tenant.id } : {}),
+      },
+      ...opts,
+    })
+  } catch {
+    throw new ErroApi('Sem conexão com o servidor. Confira sua internet e tente de novo.', 0, 'sem_conexao')
   }
   const texto = await res.text()
-  const dados = texto ? JSON.parse(texto) : null
+  let dados: { erro?: unknown; codigo?: string } | null = null
+  try {
+    dados = texto ? JSON.parse(texto) : null
+  } catch {
+    // resposta que não é JSON (ex.: página de erro do proxy quando a API está fora)
+    if (!res.ok) throw new ErroApi('O servidor não respondeu. Tente de novo em instantes.', res.status, 'indisponivel')
+  }
   if (!res.ok) {
-    const msg = dados?.erro ?? `${res.status} ${res.statusText}`
-    throw new Error(typeof msg === 'string' ? msg : 'Erro na API')
+    const codigo = dados?.codigo
+    const msg = typeof dados?.erro === 'string' ? dados.erro : 'Não deu certo. Tente de novo.'
+    // 401 fora do login = a sessão caiu → volta para a tela de entrada.
+    // (No login, 401 é só "e-mail ou senha incorretos": a mensagem da API vai para a tela.)
+    if (res.status === 401 && path !== '/auth/login') {
+      auth.sair()
+      throw new ErroApi('Sua sessão expirou. Entre de novo.', 401, 'nao_autenticado')
+    }
+    // conta com senha temporária: o App troca para a tela "crie sua senha"
+    if (res.status === 403 && codigo === 'troca_de_senha_obrigatoria') auth.exigirTrocaDeSenha()
+    throw new ErroApi(msg, res.status, codigo)
   }
   return dados as T
 }
 
+type RespostaSessao = { token: string; usuario: UsuarioSessao }
+
 export const api = {
   login: (email: string, senha: string) =>
-    req<{ token: string; usuario: UsuarioSessao }>('/auth/login', {
+    req<RespostaSessao>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, senha }),
+    }),
+
+  trocarSenha: (senhaAtual: string, novaSenha: string) =>
+    req<RespostaSessao & { ok: true }>('/auth/trocar-senha', {
+      method: 'POST',
+      body: JSON.stringify({ senhaAtual, novaSenha }),
     }),
 
   aceitarTermos: () =>
@@ -72,10 +109,16 @@ export const api = {
 
   admin: {
     tenants: () => req<TenantResumo[]>('/admin/tenants'),
-    criarTenant: (data: { nome: string; adminEmail: string; adminSenha: string }) =>
-      req<{ id: string; nome: string; adminEmail: string }>('/admin/tenants', {
+    criarTenant: (data: { nome: string; adminEmail: string }) =>
+      req<{ id: string; nome: string; adminEmail: string; senhaTemporaria: string }>('/admin/tenants', {
         method: 'POST',
         body: JSON.stringify(data),
+      }),
+    usuarios: (tenantId: string) => req<UsuarioDoTenant[]>(`/admin/tenants/${tenantId}/usuarios`),
+    redefinirSenha: (tenantId: string, email: string) =>
+      req<{ email: string; senhaTemporaria: string }>(`/admin/tenants/${tenantId}/redefinir-senha`, {
+        method: 'POST',
+        body: JSON.stringify({ email }),
       }),
   },
 
