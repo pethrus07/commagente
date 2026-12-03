@@ -99,7 +99,7 @@ export function SeletorContatos({
         <label className="mb-1 flex items-center justify-between text-xs text-muted">
           <span>Escolher da base</span>
           {combinados.length > 0 && (
-            <span className="rounded-full bg-indigo-500/20 px-2 py-0.5 text-[11px] font-medium text-indigo-300">
+            <span className="rounded-full bg-indigo-500/20 px-2 py-0.5 text-xs font-medium text-indigo-700 dark:text-indigo-300">
               {combinados.length} no total
             </span>
           )}
@@ -107,30 +107,30 @@ export function SeletorContatos({
         <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar contato…" className={campo} />
         {tags.length > 0 && (
           <div className="mt-1.5 flex flex-wrap items-center gap-1">
-            <span className="text-[11px] text-muted">Tag:</span>
-            <button type="button" onClick={() => setFiltroTag(null)} className={cn('rounded-full border px-2 py-0.5 text-[11px]', filtroTag === null ? 'border-indigo-500/50 bg-indigo-500/15 text-indigo-300' : 'border-line text-muted hover:text-content')}>todas</button>
+            <span className="text-xs text-muted">Tag:</span>
+            <button type="button" onClick={() => setFiltroTag(null)} className={cn('rounded-full border px-2 py-0.5 text-xs', filtroTag === null ? 'border-indigo-500/50 bg-indigo-500/15 text-indigo-700 dark:text-indigo-300' : 'border-line text-muted hover:text-content')}>todas</button>
             {tags.map((t) => (
-              <button key={t.id} type="button" onClick={() => setFiltroTag(filtroTag === t.id ? null : t.id)} className={cn('rounded-full border px-2 py-0.5 text-[11px] font-medium', filtroTag === t.id ? 'border-indigo-500/50 bg-indigo-500/15 text-indigo-300' : 'border-line text-muted hover:text-content')}>
+              <button key={t.id} type="button" onClick={() => setFiltroTag(filtroTag === t.id ? null : t.id)} className={cn('rounded-full border px-2 py-0.5 text-xs font-medium', filtroTag === t.id ? 'border-indigo-500/50 bg-indigo-500/15 text-indigo-700 dark:text-indigo-300' : 'border-line text-muted hover:text-content')}>
                 {t.nome} <span className="opacity-60">{t.total}</span>
               </button>
             ))}
           </div>
         )}
         {onAlvoTag && filtroTag && (
-          <label className="mt-1.5 flex cursor-pointer items-center gap-2 rounded-lg bg-indigo-500/10 px-2.5 py-1.5 text-[11px] text-indigo-200">
+          <label className="mt-1.5 flex cursor-pointer items-center gap-2 rounded-lg bg-indigo-500/10 px-2.5 py-1.5 text-xs text-indigo-200">
             <input type="checkbox" checked={usarTagInteira} onChange={(e) => setUsarTagInteira(e.target.checked)} className="h-3.5 w-3.5 accent-indigo-500" />
             <span>Disparar pra <b>TODA</b> a tag {tagAtiva ? `«${tagAtiva.nome}»` : ''} <b className="tabular-nums">({tagAtiva?.total ?? 0})</b> — pega o segmento inteiro no servidor</span>
           </label>
         )}
         {usarTagInteira && (
-          <p className="mt-1.5 rounded-lg bg-surface2 px-2.5 py-1.5 text-[11px] text-muted">Usando a tag inteira — a seleção individual abaixo é ignorada.</p>
+          <p className="mt-1.5 rounded-lg bg-surface2 px-2.5 py-1.5 text-xs text-muted">Usando a tag inteira — a seleção individual abaixo é ignorada.</p>
         )}
         {base.length > 0 && (
           <div className="mt-1.5 flex items-center justify-between px-0.5">
-            <span className="text-[11px] text-muted">
+            <span className="text-xs text-muted">
               {filtroTag || busca.trim() ? `${filtrada.length} no filtro` : `${base.length} na base`}
             </span>
-            <button type="button" onClick={alternarTodos} className="text-[11px] font-medium text-indigo-300 hover:text-indigo-200">
+            <button type="button" onClick={alternarTodos} className="text-xs font-medium text-indigo-700 dark:text-indigo-300 hover:text-indigo-200">
               {todosVisiveisSelecionados ? 'Limpar seleção' : `Selecionar todos${busca.trim() || filtroTag ? ' do filtro' : ''}`}
             </button>
           </div>
@@ -147,7 +147,7 @@ export function SeletorContatos({
                   {sel.has(c.id) && <Check className="h-3 w-3" />}
                 </span>
                 <span className="truncate text-sm text-content">{c.nome ?? `+${c.telefone}`}</span>
-                {c.nome && <span className="ml-auto shrink-0 text-[11px] tabular-nums text-muted">+{c.telefone}</span>}
+                {c.nome && <span className="ml-auto shrink-0 text-xs tabular-nums text-muted">+{c.telefone}</span>}
               </button>
             ))
           )}

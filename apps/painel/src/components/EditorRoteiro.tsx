@@ -98,11 +98,11 @@ export function EditorRoteiro({
         className="flex w-full items-center justify-between px-3 py-2.5 text-left"
       >
         <span className="flex items-center gap-2">
-          <ClipboardList className="h-4 w-4 text-indigo-300" />
+          <ClipboardList className="h-4 w-4 text-indigo-700 dark:text-indigo-300" />
           <span className="text-xs font-medium text-content">Roteiro da conversa</span>
           <span
             className={cn(
-              'rounded-full px-2 py-0.5 text-[10px] font-medium',
+              'rounded-full px-2 py-0.5 text-[11px] font-medium',
               modo === 'roteiro'
                 ? 'bg-indigo-500/15 text-indigo-200'
                 : 'bg-surface2 text-muted',
@@ -135,7 +135,7 @@ export function EditorRoteiro({
           </div>
 
           {modo === 'livre' && (
-            <p className="rounded-lg bg-surface2/60 px-3 py-2 text-[11px] leading-snug text-muted">
+            <p className="rounded-lg bg-surface2/60 px-3 py-2 text-xs leading-snug text-muted">
               A IA vai conversar naturalmente pra atingir o objetivo da campanha. Quer que ela siga
               uma sequência fixa de perguntas (ex.: um cadastro)? Toque em <b>Seguir um roteiro</b>.
             </p>
@@ -146,7 +146,7 @@ export function EditorRoteiro({
               {/* modelos prontos — só quando ainda está vazio */}
               {r.passos.length === 0 && (
                 <div className="space-y-1.5">
-                  <p className="text-[11px] font-medium text-muted">Comece com um modelo:</p>
+                  <p className="text-xs font-medium text-muted">Comece com um modelo:</p>
                   <div className="grid gap-1.5">
                     {MODELOS_ROTEIRO.map((m) => (
                       <button
@@ -158,7 +158,7 @@ export function EditorRoteiro({
                         <span className="text-lg leading-none">{m.emoji}</span>
                         <span>
                           <span className="block text-xs font-medium text-content">{m.nome}</span>
-                          <span className="block text-[11px] leading-snug text-muted">{m.descricao}</span>
+                          <span className="block text-xs leading-snug text-muted">{m.descricao}</span>
                         </span>
                       </button>
                     ))}
@@ -281,7 +281,7 @@ function ModoCard({
       <span className={cn('flex items-center gap-1.5 text-xs font-semibold', ativo ? 'text-indigo-200' : 'text-content')}>
         {icon} {titulo}
       </span>
-      <span className="mt-1 block text-[11px] leading-snug text-muted">{dica}</span>
+      <span className="mt-1 block text-xs leading-snug text-muted">{dica}</span>
     </button>
   )
 }
@@ -340,8 +340,8 @@ function CartaoPergunta({
   return (
     <div className="rounded-lg border border-line bg-surface2/60 p-2.5">
       <div className="mb-1.5 flex items-center justify-between">
-        <span className="flex items-center gap-1.5 text-[11px] font-medium text-muted">
-          <span className="grid h-5 w-5 place-items-center rounded-full bg-indigo-500/15 text-[10px] font-bold text-indigo-200">
+        <span className="flex items-center gap-1.5 text-xs font-medium text-muted">
+          <span className="grid h-5 w-5 place-items-center rounded-full bg-indigo-500/15 text-[11px] font-bold text-indigo-200">
             {indice + 1}
           </span>
           A IA pergunta
@@ -368,7 +368,7 @@ function CartaoPergunta({
       <div className="mt-1.5">
         {guardar || passo.campo ? (
           <div className="flex items-center gap-1.5">
-            <span className="text-[11px] text-muted">💾 Guardar como</span>
+            <span className="text-xs text-muted">💾 Guardar como</span>
             <input
               value={passo.campo ?? ''}
               onChange={(e) => onChange({ ...passo, campo: e.target.value.replace(/\s+/g, '_').toLowerCase() })}
@@ -381,7 +381,7 @@ function CartaoPergunta({
                 setGuardar(false)
                 onChange({ ...passo, campo: '' })
               }}
-              className="text-[11px] text-subtle hover:text-muted"
+              className="text-xs text-subtle hover:text-muted"
             >
               remover
             </button>
@@ -390,7 +390,7 @@ function CartaoPergunta({
           <button
             type="button"
             onClick={() => setGuardar(true)}
-            className="text-[11px] text-subtle transition hover:text-indigo-200"
+            className="text-xs text-subtle transition hover:text-indigo-200"
           >
             + guardar a resposta num campo
           </button>
@@ -437,7 +437,7 @@ function CartaoMenu({
   return (
     <div className="rounded-lg border border-indigo-500/30 bg-indigo-500/[0.06] p-2.5">
       <div className="mb-1.5 flex items-center justify-between">
-        <span className="flex items-center gap-1.5 text-[11px] font-medium text-indigo-200">
+        <span className="flex items-center gap-1.5 text-xs font-medium text-indigo-200">
           <GitBranch className="h-3.5 w-3.5" /> Menu — o cliente escolhe um caminho
         </span>
         <div className="flex items-center gap-1">
@@ -468,7 +468,7 @@ function CartaoMenu({
             type="button"
             onClick={() => setAba(k)}
             className={cn(
-              'rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset transition',
+              'rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset transition',
               k === aba ? 'bg-indigo-500/20 text-indigo-100 ring-indigo-500/40' : 'text-muted ring-line hover:text-content',
             )}
           >
@@ -483,7 +483,7 @@ function CartaoMenu({
       {/* editor da opção ativa */}
       <div className="mt-2 space-y-2 rounded-lg border border-line bg-surface/40 p-2.5">
         <div className="flex items-center gap-1.5">
-          <span className="text-[11px] text-muted">Nome do caminho</span>
+          <span className="text-xs text-muted">Nome do caminho</span>
           <input
             value={opcao.rotulo}
             onChange={(e) => setOpcao(aba, { ...opcao, rotulo: e.target.value })}
@@ -491,16 +491,16 @@ function CartaoMenu({
             className={cn(campoMini, 'w-40')}
           />
           {passo.opcoes.length > 2 && (
-            <button type="button" onClick={() => delOpcao(aba)} className="ml-auto text-[11px] text-subtle hover:text-rose-300">
+            <button type="button" onClick={() => delOpcao(aba)} className="ml-auto text-xs text-subtle hover:text-rose-300">
               excluir opção
             </button>
           )}
         </div>
-        <p className="text-[11px] text-subtle">Se o cliente escolher isto, a IA segue com:</p>
+        <p className="text-xs text-subtle">Se o cliente escolher isto, a IA segue com:</p>
         {opcao.passos.map((sp, k) => (
           <div key={k} className="rounded-md border border-line bg-surface2/60 p-2">
             <div className="mb-1 flex items-center justify-between">
-              <span className="text-[10px] font-medium text-muted">Pergunta {k + 1}</span>
+              <span className="text-[11px] font-medium text-muted">Pergunta {k + 1}</span>
               <button
                 type="button"
                 className={cn(iconBtn, 'h-6 w-6 hover:text-rose-300')}
@@ -519,7 +519,7 @@ function CartaoMenu({
               className={cn(campo, 'resize-none')}
             />
             <div className="mt-1 flex items-center gap-1.5">
-              <span className="text-[11px] text-muted">💾</span>
+              <span className="text-xs text-muted">💾</span>
               <input
                 value={sp.campo ?? ''}
                 onChange={(e) => setSub(k, { ...sp, campo: e.target.value.replace(/\s+/g, '_').toLowerCase() })}
@@ -568,8 +568,8 @@ function Previsao({ roteiro }: { roteiro: Roteiro }) {
   const temMenu = roteiro.passos.some((p) => p.tipo === 'menu')
   return (
     <div className="rounded-xl border border-line bg-surface2/40 p-3">
-      <p className="mb-2 flex items-center gap-1.5 text-[11px] font-medium text-muted">
-        <Sparkles className="h-3.5 w-3.5 text-indigo-300" /> Prévia da conversa
+      <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted">
+        <Sparkles className="h-3.5 w-3.5 text-indigo-700 dark:text-indigo-300" /> Prévia da conversa
         {temMenu && <span className="text-subtle">(mostrando o 1º caminho do menu)</span>}
       </p>
       <div className="space-y-1.5">
@@ -587,7 +587,7 @@ function Previsao({ roteiro }: { roteiro: Roteiro }) {
               {b.pills && (
                 <span className="mt-1 flex flex-wrap gap-1">
                   {b.pills.map((p, k) => (
-                    <span key={k} className="rounded-full bg-indigo-500/20 px-2 py-0.5 text-[10px] text-indigo-100">
+                    <span key={k} className="rounded-full bg-indigo-500/20 px-2 py-0.5 text-[11px] text-indigo-100">
                       {p || `opção ${k + 1}`}
                     </span>
                   ))}
@@ -596,7 +596,7 @@ function Previsao({ roteiro }: { roteiro: Roteiro }) {
             </div>
           </div>
         ))}
-        {bolhas.length === 0 && <p className="text-[11px] text-subtle">Adicione passos pra ver a prévia.</p>}
+        {bolhas.length === 0 && <p className="text-xs text-subtle">Adicione passos pra ver a prévia.</p>}
       </div>
     </div>
   )

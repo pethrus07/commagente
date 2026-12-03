@@ -57,10 +57,10 @@ export function EditorDnaCamada({
         className="flex w-full items-center justify-between px-3 py-2.5 text-left"
       >
         <span className="flex items-center gap-2">
-          <Dna className="h-4 w-4 text-indigo-300" />
+          <Dna className="h-4 w-4 text-indigo-700 dark:text-indigo-300" />
           <span className="text-xs font-medium text-content">DNA desta {nivel}</span>
           {ativas > 0 && (
-            <span className="rounded-full bg-indigo-500/15 px-2 py-0.5 text-[10px] font-medium text-indigo-200">
+            <span className="rounded-full bg-indigo-500/15 px-2 py-0.5 text-[11px] font-medium text-indigo-200">
               {ativas} ajuste{ativas === 1 ? '' : 's'}
             </span>
           )}
@@ -70,7 +70,7 @@ export function EditorDnaCamada({
 
       {aberto && (
         <div className="space-y-2 border-t border-line px-3 py-3">
-          <p className="text-[11px] leading-snug text-muted">
+          <p className="text-xs leading-snug text-muted">
             Por padrão esta {nivel} usa o DNA da <b>{heranca}</b>. Mude aqui só o que for diferente
             nesta {nivel} — ex.: um <b>público-alvo</b> ou <b>preço</b> só dela.
           </p>
@@ -89,7 +89,7 @@ export function EditorDnaCamada({
                         title={m.dica}
                         onClick={() => setModo(c.chave, m.id)}
                         className={cn(
-                          'rounded-md px-2 py-1 text-[11px] font-medium ring-1 ring-inset transition',
+                          'rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset transition',
                           modo === m.id
                             ? 'bg-indigo-500/20 text-indigo-200 ring-indigo-500/40'
                             : 'text-muted ring-line hover:text-content',

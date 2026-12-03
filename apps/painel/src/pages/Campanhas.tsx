@@ -20,7 +20,7 @@ import { MODELOS, type ModeloMissao } from '../lib/modelos-missao'
 import { TIPO_INFO, TIPOS_MISSAO, descreverDisparo, rotuloNumero } from '../lib/estados'
 import { toast } from '../lib/toast'
 import type { CampanhaResumo, EstadoMissao, EstiloConversa, Numero, RelatorioCampanha } from '../lib/types'
-import { Button, Card, EmptyState, Spinner, cn, tempoRelativo } from '../lib/ui'
+import { Button, Card, Carregando, EmptyState, ErroAoCarregar, Spinner, cn, tempoRelativo } from '../lib/ui'
 
 const campo =
   'w-full rounded-xl border border-line bg-surface2 px-4 py-2 text-sm text-content placeholder:text-subtle focus:border-indigo-500/50 focus:outline-none'
@@ -118,7 +118,7 @@ function NovaCampanhaModal({ onFechar }: { onFechar: (criou: boolean) => void })
         {/* cabeçalho + stepper (mesmo padrão do assistente de missão) */}
         <div className="flex items-center justify-between border-b border-line px-6 py-4">
           <div className="flex items-center gap-2">
-            <Megaphone className="h-5 w-5 text-indigo-300" />
+            <Megaphone className="h-5 w-5 text-indigo-700 dark:text-indigo-300" />
             <h3 className="font-semibold text-content">Nova campanha</h3>
           </div>
           <button onClick={() => onFechar(false)} className="text-muted hover:text-content"><X className="h-5 w-5" /></button>
@@ -126,7 +126,7 @@ function NovaCampanhaModal({ onFechar }: { onFechar: (criou: boolean) => void })
         <div className="flex items-center gap-2 px-6 py-3">
           {PASSOS_CAMPANHA.map((nome, i) => (
             <div key={nome} className="flex items-center gap-2">
-              <span className={cn('flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold transition', i < passo ? 'bg-indigo-500 text-white' : i === passo ? 'bg-indigo-500/20 text-indigo-200 ring-1 ring-indigo-500/50' : 'bg-surface2 text-muted')}>
+              <span className={cn('flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold transition', i < passo ? 'bg-indigo-500 text-white' : i === passo ? 'bg-indigo-500/20 text-indigo-200 ring-1 ring-indigo-500/50' : 'bg-surface2 text-muted')}>
                 {i + 1}
               </span>
               <span className={cn('text-xs font-medium', i === passo ? 'text-content' : 'text-muted')}>{nome}</span>
@@ -178,7 +178,7 @@ function NovaCampanhaModal({ onFechar }: { onFechar: (criou: boolean) => void })
               <div>
                 <label className="mb-1 block text-xs text-muted">Informações autorizadas</label>
                 <textarea value={form.informacoes} onChange={(e) => setForm({ ...form, informacoes: e.target.value })} rows={2} placeholder={form.informacoesDica} className={cn(campo, 'resize-none')} />
-                <p className="mt-1 text-[11px] leading-snug text-muted">🛡️ A IA só afirma o que estiver aqui. Fora disso, confirma ou escala.</p>
+                <p className="mt-1 text-xs leading-snug text-muted">🛡️ A IA só afirma o que estiver aqui. Fora disso, confirma ou escala.</p>
               </div>
               <div>
                 <label className="mb-1 block text-xs text-muted">📎 Mídias da campanha (opcional)</label>
@@ -190,7 +190,7 @@ function NovaCampanhaModal({ onFechar }: { onFechar: (criou: boolean) => void })
               <div className="rounded-xl border border-line bg-surface/40 p-3">
                 <div className="mb-2 flex items-center justify-between">
                   <label className="block text-xs font-medium text-muted">Perfil de conversa — como a IA escreve</label>
-                  <span className="rounded-full bg-indigo-500/15 px-2 py-0.5 text-[10px] font-medium text-indigo-200">{estilo.perfil ?? 'Personalizado'}</span>
+                  <span className="rounded-full bg-indigo-500/15 px-2 py-0.5 text-[11px] font-medium text-indigo-200">{estilo.perfil ?? 'Personalizado'}</span>
                 </div>
                 <EstiloControles estilo={estilo} onChange={setEstilo} />
               </div>
@@ -346,7 +346,7 @@ function RelatorioModal({ campanha, onFechar }: { campanha: CampanhaResumo; onFe
         <div className="flex items-start justify-between border-b border-line p-5">
           <div className="min-w-0">
             <h3 className="flex items-center gap-2 font-semibold text-content">
-              <FileText className="h-5 w-5 text-indigo-300" /> Relatório · {campanha.nome}
+              <FileText className="h-5 w-5 text-indigo-700 dark:text-indigo-300" /> Relatório · {campanha.nome}
             </h3>
             <p className="mt-0.5 truncate text-xs text-muted">{campanha.objetivo}</p>
           </div>
@@ -355,7 +355,7 @@ function RelatorioModal({ campanha, onFechar }: { campanha: CampanhaResumo; onFe
 
         <div className="flex-1 overflow-y-auto p-5">
           {erro ? (
-            <p className="text-sm text-rose-300">{erro}</p>
+            <p className="text-sm text-rose-700 dark:text-rose-300">{erro}</p>
           ) : !rel ? (
             <div className="grid place-items-center py-16"><Spinner className="h-6 w-6" /></div>
           ) : (
@@ -363,8 +363,8 @@ function RelatorioModal({ campanha, onFechar }: { campanha: CampanhaResumo; onFe
               {/* placar */}
               <div className="flex flex-wrap gap-3 text-sm">
                 <span className="rounded-lg bg-surface2 px-3 py-1.5 text-content"><b className="tabular-nums">{rel.total}</b> <span className="text-muted">conversas</span></span>
-                <span className="rounded-lg bg-emerald-500/10 px-3 py-1.5 text-emerald-300"><b className="tabular-nums">{rel.concluidas}</b> cumpridas</span>
-                {rel.escaladas > 0 && <span className="rounded-lg bg-amber-500/10 px-3 py-1.5 text-amber-300"><b className="tabular-nums">{rel.escaladas}</b> escaladas</span>}
+                <span className="rounded-lg bg-emerald-500/10 px-3 py-1.5 text-emerald-700 dark:text-emerald-300"><b className="tabular-nums">{rel.concluidas}</b> cumpridas</span>
+                {rel.escaladas > 0 && <span className="rounded-lg bg-amber-500/10 px-3 py-1.5 text-amber-700 dark:text-amber-300"><b className="tabular-nums">{rel.escaladas}</b> escaladas</span>}
                 <span className="rounded-lg bg-surface2 px-3 py-1.5 text-muted tabular-nums">{taxa}% conclusão</span>
               </div>
 
@@ -377,7 +377,7 @@ function RelatorioModal({ campanha, onFechar }: { campanha: CampanhaResumo; onFe
               {/* síntese da IA */}
               {sintese && (
                 <div className="rounded-xl border border-indigo-500/30 bg-indigo-500/5 p-4">
-                  <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-indigo-300"><Sparkles className="h-3.5 w-3.5" /> Relatório consolidado</p>
+                  <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-indigo-700 dark:text-indigo-300"><Sparkles className="h-3.5 w-3.5" /> Relatório consolidado</p>
                   <div className="whitespace-pre-wrap text-sm leading-relaxed text-content">{sintese}</div>
                 </div>
               )}
@@ -539,7 +539,7 @@ function EditarCampanhaModal({ campanha, onFechar }: { campanha: CampanhaResumo;
             <div className="rounded-xl border border-line bg-surface/40 p-3">
               <div className="mb-2 flex items-center justify-between">
                 <label className="block text-xs font-medium text-muted">Perfil de conversa — como a IA escreve</label>
-                <span className="rounded-full bg-indigo-500/15 px-2 py-0.5 text-[10px] font-medium text-indigo-200">{estilo.perfil ?? 'Personalizado'}</span>
+                <span className="rounded-full bg-indigo-500/15 px-2 py-0.5 text-[11px] font-medium text-indigo-200">{estilo.perfil ?? 'Personalizado'}</span>
               </div>
               <EstiloControles estilo={estilo} onChange={setEstilo} />
             </div>
@@ -564,8 +564,15 @@ export function Campanhas() {
 
   const [disparando, setDisparando] = useState<string | null>(null)
 
+  const [erroLista, setErroLista] = useState<string | null>(null)
   const carregar = () =>
-    api.campanhas.listar().then(setCampanhas).catch((e) => toast((e as Error).message, 'erro'))
+    api.campanhas
+      .listar()
+      .then((c) => {
+        setCampanhas(c)
+        setErroLista(null)
+      })
+      .catch((e) => setErroLista((e as Error).message))
   useEffect(() => {
     carregar()
   }, [])
@@ -607,15 +614,20 @@ export function Campanhas() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted">Uma definição de missão disparada pra vários contatos — dá pra adicionar mais a qualquer momento.</p>
-        <Button onClick={() => setModal(true)}><Plus className="h-4 w-4" /> Nova campanha</Button>
-      </div>
+      {/* com a lista vazia, o único botão é o do estado vazio (não repete a ação duas vezes) */}
+      {campanhas !== null && campanhas.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="min-w-0 flex-1 text-sm text-muted">A mesma missão para vários contatos. Dá para adicionar mais contatos a qualquer momento.</p>
+          <Button onClick={() => setModal(true)}><Plus className="h-4 w-4" /> Nova campanha</Button>
+        </div>
+      )}
 
-      {campanhas === null ? (
-        <div className="grid place-items-center py-20"><Spinner className="h-6 w-6" /></div>
+      {campanhas === null && erroLista ? (
+        <ErroAoCarregar mensagem={erroLista} onTentar={carregar} />
+      ) : campanhas === null ? (
+        <Carregando texto="Carregando as campanhas…" />
       ) : campanhas.length === 0 ? (
-        <EmptyState icon={<Megaphone className="h-6 w-6" />} titulo="Nenhuma campanha" texto="Crie uma campanha e dispare a mesma missão pra vários contatos de uma vez." acao={<Button onClick={() => setModal(true)}><Plus className="h-4 w-4" /> Nova campanha</Button>} />
+        <EmptyState icon={<Megaphone className="h-6 w-6" />} titulo="Nenhuma campanha" texto="Uma campanha manda a mesma missão para vários contatos de uma vez. Dá para adicionar mais contatos depois." acao={<Button onClick={() => setModal(true)}><Plus className="h-4 w-4" /> Nova campanha</Button>} />
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {campanhas.map((c) => {
@@ -623,11 +635,11 @@ export function Campanhas() {
             return (
               <Card key={c.id} className="p-5">
                 <div className="flex items-start gap-3">
-                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-indigo-500/15 text-indigo-300"><Megaphone className="h-5 w-5" /></div>
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-indigo-500/15 text-indigo-700 dark:text-indigo-300"><Megaphone className="h-5 w-5" /></div>
                   <div className="min-w-0 flex-1">
                     <p className="flex items-center gap-2 truncate font-medium text-content">
                       {c.nome}
-                      {c.pausada && <span className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">pausada</span>}
+                      {c.pausada && <span className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">pausada</span>}
                     </p>
                     <p className="truncate text-xs text-muted">{TIPO_INFO[c.tipo]?.emoji} {TIPO_INFO[c.tipo]?.label} · {tempoRelativo(c.criadoEm)}</p>
                   </div>
@@ -637,16 +649,16 @@ export function Campanhas() {
                 {((c.dnaAjustes ?? 0) > 0 || (c.midias ?? 0) > 0) && (
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {(c.dnaAjustes ?? 0) > 0 && (
-                      <span className="inline-flex items-center gap-1 rounded-md bg-indigo-500/12 px-2 py-0.5 text-[11px] text-indigo-200"><Dna className="h-3 w-3" /> DNA próprio ({c.dnaAjustes})</span>
+                      <span className="inline-flex items-center gap-1 rounded-md bg-indigo-500/12 px-2 py-0.5 text-xs text-indigo-200"><Dna className="h-3 w-3" /> DNA próprio ({c.dnaAjustes})</span>
                     )}
                     {(c.midias ?? 0) > 0 && (
-                      <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/12 px-2 py-0.5 text-[11px] text-emerald-200"><Paperclip className="h-3 w-3" /> {c.midias} mídia{c.midias === 1 ? '' : 's'}</span>
+                      <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/12 px-2 py-0.5 text-xs text-emerald-200"><Paperclip className="h-3 w-3" /> {c.midias} mídia{c.midias === 1 ? '' : 's'}</span>
                     )}
                   </div>
                 )}
                 <div className="mt-4 flex items-center gap-4 text-sm">
                   <span className="text-content"><b className="tabular-nums">{c.total}</b> <span className="text-muted">conversas</span></span>
-                  <span className="text-emerald-300"><b className="tabular-nums">{c.cumpridas}</b> <span className="text-emerald-300/60">cumpridas</span></span>
+                  <span className="text-emerald-700 dark:text-emerald-300"><b className="tabular-nums">{c.cumpridas}</b> <span className="text-emerald-300/60">cumpridas</span></span>
                   <span className="ml-auto text-xs text-muted tabular-nums">{taxa}%</span>
                 </div>
                 {/* indicadores de andamento por situação (tela 03) — clicar abre o relatório */}
@@ -669,7 +681,7 @@ export function Campanhas() {
                   ) : null
                 })()}
                 {c.pendentes > 0 && (
-                  <div className="mt-3 flex items-center gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+                  <div className="mt-3 flex items-center gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
                     <span className="flex-1"><b className="tabular-nums">{c.pendentes}</b> aguardando disparo</span>
                     <Button onClick={() => disparar(c)} loading={disparando === c.id} className="!py-1 !text-xs"><Send className="h-3.5 w-3.5" /> Disparar</Button>
                   </div>
@@ -680,7 +692,7 @@ export function Campanhas() {
                   <Button variant="ghost" onClick={() => setDnaCamp(c)} title="Editar mídia e DNA da campanha"><Pencil className="h-4 w-4" /> Editar</Button>
                   <Button variant="ghost" onClick={() => pausar(c)} title={c.pausada ? 'Retomar — a IA volta a enviar/responder' : 'Pausar — a IA para de enviar/responder (histórico salvo)'}>{c.pausada ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}</Button>
                   <Button variant="ghost" onClick={() => duplicar(c)} title="Duplicar (teste A/B)"><Copy className="h-4 w-4" /></Button>
-                  <Button variant="ghost" onClick={() => setExcluir(c)} title="Excluir campanha" className="text-rose-400 hover:text-rose-300"><Trash2 className="h-4 w-4" /></Button>
+                  <Button variant="ghost" onClick={() => setExcluir(c)} title="Excluir campanha" className="text-rose-600 dark:text-rose-400 hover:text-rose-300"><Trash2 className="h-4 w-4" /></Button>
                 </div>
               </Card>
             )

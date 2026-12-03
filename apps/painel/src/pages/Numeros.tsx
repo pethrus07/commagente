@@ -13,9 +13,11 @@ import {
   Badge,
   Button,
   CONEXAO_INFO,
+  Campo,
   Card,
+  Carregando,
   Dot,
-  EmptyState,
+  ErroAoCarregar,
   Spinner,
   cn,
 } from '../lib/ui'
@@ -123,9 +125,9 @@ function ConfigModal({ numero, onFechar }: { numero: Numero; onFechar: (salvou: 
                 <option key={est} value={est} className="bg-slate-900">Estágio {est} — até {teto} aberturas/dia</option>
               ))}
             </select>
-            <p className="mt-1 text-[11px] leading-snug text-muted">O teto real de <b>aberturas de conversa</b> por dia é o <b>menor</b> entre o budget e o teto do estágio. Chip novo começa no 1 (20/dia) — suba conforme aquece. ⚠️ subir rápido demais aumenta o risco de bloqueio.</p>
+            <p className="mt-1 text-xs leading-snug text-muted">O teto real de <b>aberturas de conversa</b> por dia é o <b>menor</b> entre o budget e o teto do estágio. Chip novo começa no 1 (20/dia) — suba conforme aquece. ⚠️ subir rápido demais aumenta o risco de bloqueio.</p>
           </div>
-          <p className="text-[11px] leading-snug text-muted">
+          <p className="text-xs leading-snug text-muted">
             🛡️ Janela = horário permitido de envio · Budget = teto de mensagens/dia · Cap = máximo de conversas simultâneas que a IA inicia.
           </p>
           <button
@@ -138,7 +140,7 @@ function ConfigModal({ numero, onFechar }: { numero: Numero; onFechar: (salvou: 
             </span>
             <span>
               <span className="block text-sm font-medium text-content">🔥 Modo teste — sem freio anti-ban</span>
-              <span className="mt-0.5 block text-[11px] leading-snug text-muted">Ignora <b>tudo</b>: janela, budget, aquecimento, espaçamento entre envios, saúde e anti-spam. Manda no talo. <b className="text-rose-300">Alto risco de bloqueio do WhatsApp</b> — use só em chip de teste que você topa perder.</span>
+              <span className="mt-0.5 block text-xs leading-snug text-muted">Ignora <b>tudo</b>: janela, budget, aquecimento, espaçamento entre envios, saúde e anti-spam. Manda no talo. <b className="text-rose-700 dark:text-rose-300">Alto risco de bloqueio do WhatsApp</b> — use só em chip de teste que você topa perder.</span>
             </span>
           </button>
           <div className="border-t border-line pt-3">
@@ -152,7 +154,7 @@ function ConfigModal({ numero, onFechar }: { numero: Numero; onFechar: (salvou: 
               </span>
               <span>
                 <span className="block text-sm font-medium text-content">🛟 Suporte reativo</span>
-                <span className="mt-0.5 block text-[11px] leading-snug text-muted">A IA atende automaticamente qualquer um que mandar mensagem neste número. Defina a persona pelo assistente (missão tipo Suporte).</span>
+                <span className="mt-0.5 block text-xs leading-snug text-muted">A IA atende automaticamente qualquer um que mandar mensagem neste número. Defina a persona pelo assistente (missão tipo Suporte).</span>
               </span>
             </button>
           </div>
@@ -167,7 +169,7 @@ function ConfigModal({ numero, onFechar }: { numero: Numero; onFechar: (salvou: 
               </span>
               <span>
                 <span className="block text-sm font-medium text-content">🔔 Avisar escalonamento no WhatsApp</span>
-                <span className="mt-0.5 block text-[11px] leading-snug text-muted">Quando uma conversa precisa de um humano, manda um aviso no WhatsApp com o contato + motivo. Reusa o self-send (o número avisa a si mesmo).</span>
+                <span className="mt-0.5 block text-xs leading-snug text-muted">Quando uma conversa precisa de um humano, manda um aviso no WhatsApp com o contato + motivo. Reusa o self-send (o número avisa a si mesmo).</span>
               </span>
             </button>
             {form.avisarEscalonamento && (
@@ -252,9 +254,9 @@ function ConectarModal({ numero, onFechar }: { numero: Numero; onFechar: (conect
 }
 
 const SAUDE_INFO: Record<SaudeNumero['status'], { label: string; cls: string; dot: string }> = {
-  saudavel: { label: 'Saudável', cls: 'bg-emerald-500/12 text-emerald-300', dot: 'bg-emerald-400' },
-  atencao: { label: 'Atenção', cls: 'bg-amber-500/12 text-amber-300', dot: 'bg-amber-400' },
-  risco: { label: 'Risco de bloqueio', cls: 'bg-rose-500/12 text-rose-300', dot: 'bg-rose-400' },
+  saudavel: { label: 'Saudável', cls: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300', dot: 'bg-emerald-400' },
+  atencao: { label: 'Atenção', cls: 'bg-amber-500/12 text-amber-700 dark:text-amber-300', dot: 'bg-amber-400' },
+  risco: { label: 'Risco de bloqueio', cls: 'bg-rose-500/12 text-rose-700 dark:text-rose-300', dot: 'bg-rose-400' },
   amostra_baixa: { label: 'Coletando dados', cls: 'bg-surface2 text-muted', dot: 'bg-slate-500' },
 }
 
@@ -279,12 +281,16 @@ export function Numeros() {
   const [configurar, setConfigurar] = useState<Numero | null>(null)
   const [desconectar, setDesconectar] = useState<Numero | null>(null)
   const [remover, setRemover] = useState<Numero | null>(null)
+  const [erroLista, setErroLista] = useState<string | null>(null)
+  // o cadastro fica recolhido quando já existe número: o que importa na tela é o estado de cada um
+  const [cadastroAberto, setCadastroAberto] = useState(false)
 
   const carregar = async () => {
     try {
       setNumeros(await api.numeros.listar())
+      setErroLista(null)
     } catch (e) {
-      toast((e as Error).message, 'erro')
+      setErroLista((e as Error).message)
     }
   }
   useEffect(() => {
@@ -292,13 +298,14 @@ export function Numeros() {
   }, [])
 
   const cadastrar = async () => {
-    if (novo.trim().length < 8) return toast('Telefone inválido (use DDI+DDD).', 'erro')
+    if (novo.replace(/\D/g, '').length < 10) return toast('Confira o número: código do país, DDD e telefone, só números (ex.: 5583999998888).', 'erro')
     setSalvando(true)
     try {
       await api.numeros.cadastrar(novo.replace(/\D/g, ''), novoApelido)
       setNovo('')
       setNovoApelido('')
-      toast('Número cadastrado.', 'ok')
+      setCadastroAberto(false)
+      toast('Número cadastrado. Agora conecte pelo QR Code.', 'ok')
       carregar()
     } catch (e) {
       toast((e as Error).message, 'erro')
@@ -309,36 +316,51 @@ export function Numeros() {
 
   return (
     <div className="space-y-6">
-      <Card className="p-5">
-        <label className="text-sm font-medium text-content">Cadastrar novo número (chip)</label>
-        <p className="mb-3 mt-0.5 text-xs text-muted">Use um chip dedicado/aquecido — DDI+DDD (ex.: 5583999998888). O apelido é opcional e vira a identificação em toda a plataforma.</p>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <input
-            value={novoApelido}
-            onChange={(e) => setNovoApelido(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && cadastrar()}
-            placeholder="Apelido (ex.: Comercial, João)"
-            maxLength={60}
-            className="rounded-xl border border-line bg-surface2 px-4 py-2 text-sm text-content placeholder:text-subtle focus:border-indigo-500/50 focus:outline-none sm:w-56"
-          />
-          <input
-            value={novo}
-            onChange={(e) => setNovo(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && cadastrar()}
-            placeholder="5583999998888"
-            className="flex-1 rounded-xl border border-line bg-surface2 px-4 py-2 text-sm text-content placeholder:text-subtle focus:border-indigo-500/50 focus:outline-none"
-          />
-          <Button onClick={cadastrar} loading={salvando}>
-            <Plus className="h-4 w-4" /> Cadastrar
+      {numeros !== null && numeros.length > 0 && !cadastroAberto && (
+        <div className="flex justify-end">
+          <Button variant="ghost" onClick={() => setCadastroAberto(true)}>
+            <Plus className="h-4 w-4" /> Adicionar outro número
           </Button>
         </div>
-      </Card>
+      )}
 
-      {numeros === null ? (
-        <div className="grid place-items-center py-20"><Spinner className="h-6 w-6" /></div>
-      ) : numeros.length === 0 ? (
-        <EmptyState icon={<Smartphone className="h-6 w-6" />} titulo="Nenhum número ainda" texto="Cadastre um chip acima e conecte via QR." />
-      ) : (
+      {numeros !== null && (numeros.length === 0 || cadastroAberto) && (
+        <Card className="p-5">
+          <h2 className="text-sm font-semibold text-content">{numeros.length === 0 ? 'Ligue o seu WhatsApp' : 'Adicionar outro número'}</h2>
+          <p className="mb-4 mt-1 text-sm text-muted">
+            {numeros.length === 0
+              ? 'Primeiro passo: cadastre o número que vai atender. Depois é só ler o QR Code com o celular.'
+              : 'Use um número só para o atendimento, de preferência um que já está em uso há algum tempo.'}
+          </p>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              cadastrar()
+            }}
+            className="grid gap-4 sm:grid-cols-[14rem_1fr_auto] sm:items-end"
+          >
+            <Campo rotulo="Apelido (opcional)" value={novoApelido} onChange={(e) => setNovoApelido(e.target.value)} placeholder="Ex.: Comercial" maxLength={60} />
+            <Campo rotulo="Número com DDD" value={novo} onChange={(e) => setNovo(e.target.value)} placeholder="5583999998888" inputMode="tel" autoComplete="off" />
+            <div className="flex gap-2">
+              {numeros.length > 0 && (
+                <Button type="button" variant="ghost" onClick={() => setCadastroAberto(false)}>
+                  Cancelar
+                </Button>
+              )}
+              <Button type="submit" loading={salvando} className="min-h-11 flex-1">
+                <Plus className="h-4 w-4" /> Cadastrar
+              </Button>
+            </div>
+          </form>
+          <p className="mt-2 text-xs text-muted">Código do país (55), DDD e telefone, só números.</p>
+        </Card>
+      )}
+
+      {numeros === null && erroLista ? (
+        <ErroAoCarregar mensagem={erroLista} onTentar={carregar} />
+      ) : numeros === null ? (
+        <Carregando texto="Carregando os números…" />
+      ) : numeros.length === 0 ? null : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {numeros.map((n) => {
             const info = CONEXAO_INFO[n.statusConexao]
@@ -359,51 +381,53 @@ export function Numeros() {
                   </Badge>
                 </div>
 
-                <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-                  <div className="rounded-lg bg-surface2 py-2" title={`Teto efetivo do dia = menor entre o budget (${n.budgetDiario}) e o teto do estágio ${n.aquecimentoEstagio}. Ao atingir, o anti-bloqueio pausa novas ABERTURAS (respostas continuam).`}>
-                    <p className={cn('text-sm font-semibold', n.enviadosHoje >= n.tetoEfetivo ? 'text-amber-400' : 'text-content')}>{n.enviadosHoje}/{n.tetoEfetivo}</p>
-                    <p className="text-[11px] text-muted">hoje (teto)</p>
+                {/* o essencial: quantas conversas novas hoje e em que horário a IA puxa assunto */}
+                <dl className="mt-4 grid grid-cols-2 gap-2 text-center">
+                  <div className="rounded-lg bg-surface2 py-2">
+                    <dt className="text-xs text-muted">Conversas novas hoje</dt>
+                    <dd className={cn('text-sm font-semibold', n.enviadosHoje >= n.tetoEfetivo ? 'text-amber-700 dark:text-amber-300' : 'text-content')}>
+                      {n.enviadosHoje} de {n.tetoEfetivo}
+                    </dd>
                   </div>
                   <div className="rounded-lg bg-surface2 py-2">
-                    <p className="text-sm font-semibold text-content">nível {n.aquecimentoEstagio}</p>
-                    <p className="text-[11px] text-muted">aquecimento</p>
+                    <dt className="text-xs text-muted">Horário</dt>
+                    <dd className="text-sm font-semibold text-content">{n.janelaInicio} às {n.janelaFim}</dd>
                   </div>
-                  <div className="rounded-lg bg-surface2 py-2">
-                    <p className="text-sm font-semibold text-content">{n.janelaInicio}–{n.janelaFim}</p>
-                    <p className="text-[11px] text-muted">janela</p>
-                  </div>
-                </div>
+                </dl>
 
                 {n.statusConexao === 'conectado' && n.enviadosHoje >= n.tetoEfetivo && (
-                  <div className="mt-3 flex items-start gap-2 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-[11px] leading-snug text-amber-700 dark:text-amber-200">
+                  <div className="mt-3 flex items-start gap-2 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs leading-snug text-amber-700 dark:text-amber-200">
                     <span>⏳</span>
                     <span><b>Limite diário do aquecimento atingido</b> ({n.tetoEfetivo} aberturas). Novas conversas ficam <b>seguradas</b> e saem quando o dia virar. Pra liberar hoje, suba o estágio de aquecimento em Configurar. (As respostas a conversas ativas continuam normalmente.)</span>
                   </div>
                 )}
 
-                {n.saude && <SaudeBadge saude={n.saude} />}
-
-                <p className="mt-3 text-center text-[11px] text-muted">
-                  cap de <span className="font-medium text-content">{n.maxConversasAtivas}</span> conversas ativas
-                </p>
-                {n.suporteReativo && (
-                  <p className="mt-2 text-center text-[11px] font-medium text-emerald-300">🛟 suporte reativo ativo</p>
-                )}
+                {/* o resto (proteção contra bloqueio) fica recolhido */}
+                <details className="mt-3 rounded-lg text-sm">
+                  <summary className="flex min-h-11 cursor-pointer items-center rounded-lg px-1 text-sm font-medium text-muted hover:text-content">Mais detalhes</summary>
+                  {n.saude && <SaudeBadge saude={n.saude} />}
+                  <ul className="mt-3 space-y-1 text-xs text-muted">
+                    <li>Aquecimento do número: nível {n.aquecimentoEstagio} de 5</li>
+                    <li>Até {n.maxConversasAtivas} conversas abertas pela IA ao mesmo tempo</li>
+                    <li>Limite que você definiu: {n.budgetDiario} conversas novas por dia</li>
+                    {n.suporteReativo && <li className="text-emerald-700 dark:text-emerald-300">Responde também quem chama sem missão (suporte)</li>}
+                  </ul>
+                </details>
 
                 <div className="mt-3 flex gap-2">
                   <Button variant="ghost" className="flex-1" onClick={() => setConectar(n)}>
                     <QrCode className="h-4 w-4" />
                     {n.statusConexao === 'conectado' ? 'Reconectar' : 'Conectar via QR'}
                   </Button>
-                  <Button variant="ghost" onClick={() => setConfigurar(n)} title="Anti-bloqueio">
+                  <Button variant="ghost" onClick={() => setConfigurar(n)} title="Ajustes do número" aria-label="Ajustes do número">
                     <SlidersHorizontal className="h-4 w-4" />
                   </Button>
                   {n.statusConexao !== 'desconectado' && (
-                    <Button variant="ghost" onClick={() => setDesconectar(n)} title="Desconectar (logout do chip)">
+                    <Button variant="ghost" onClick={() => setDesconectar(n)} title="Desconectar" aria-label="Desconectar este número">
                       <PowerOff className="h-4 w-4" />
                     </Button>
                   )}
-                  <Button variant="ghost" onClick={() => setRemover(n)} title="Remover número do sistema" className="text-rose-400 hover:text-rose-300">
+                  <Button variant="ghost" onClick={() => setRemover(n)} title="Remover número" aria-label="Remover este número" className="text-rose-700 dark:text-rose-300">
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>
