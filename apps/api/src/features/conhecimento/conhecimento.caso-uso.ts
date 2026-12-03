@@ -5,6 +5,7 @@ import { extrairTexto } from '../../core/documentos/extrair-texto.js'
 import { embeddings } from '../../core/embeddings/index.js'
 import { similaridadeCosseno } from '../../core/embeddings/porta-embeddings.js'
 import { ErroHttp } from '../../core/erros.js'
+import { buscarPaginaSegura, ErroDeBusca, type OpcoesDeBusca, type PaginaBuscada } from '../../core/rede/buscar-pagina.js'
 import { dividirEmChunks } from './conhecimento.dominio.js'
 import { conhecimentoRepo } from './conhecimento.repo.js'
 
@@ -136,18 +137,9 @@ export async function importarDocumento(input: {
 
 // ── Aprendizado por link (§8.14): cola a URL do site/loja → busca, extrai o texto e vira
 // conhecimento (RAG). A IA lê 1× e guarda no acervo (não navega ao vivo a cada mensagem). ──
-function urlSegura(u: string): URL {
-  let url: URL
-  try { url = new URL(u.trim()) } catch { throw new ErroHttp(400, 'URL inválida.') }
-  if (!/^https?:$/.test(url.protocol)) throw new ErroHttp(400, 'Só aceito http(s).')
-  const h = url.hostname.toLowerCase()
-  // anti-SSRF: bloqueia localhost / redes internas / link-local
-  const interno =
-    h === 'localhost' || h.endsWith('.local') || h === '::1' || h.startsWith('fe80') ||
-    /^(127\.|10\.|0\.|169\.254\.|192\.168\.)/.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h)
-  if (interno) throw new ErroHttp(400, 'Endereço interno não é permitido.')
-  return url
-}
+
+// só para teste: troca o DNS e/ou a regra de bloqueio da busca (ver core/rede/buscar-pagina)
+export const buscaDePagina: { opcoes: OpcoesDeBusca } = { opcoes: {} }
 
 function htmlParaTexto(html: string): { titulo: string; texto: string } {
   const titulo = (html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1] ?? '').trim()
@@ -166,23 +158,26 @@ function htmlParaTexto(html: string): { titulo: string; texto: string } {
 
 export async function importarUrl(input: { url: string; categoria?: string | null }) {
   const tenantId = await tenantAtual()
-  const url = urlSegura(input.url)
-  let html: string
+  // A busca não alcança a rede interna: IP conferido na hora da conexão, redirecionamento
+  // revalidado a cada salto, teto de tamanho e de tempo (core/rede/buscar-pagina).
+  let pagina: PaginaBuscada
   try {
-    const resp = await fetch(url.toString(), {
-      headers: { 'user-agent': 'CommagenteBot/1.0 (+https://commagente.com.br)', accept: 'text/html,*/*' },
-      signal: AbortSignal.timeout(15000),
-      redirect: 'follow',
-    })
-    if (!resp.ok) throw new Error(`o site respondeu ${resp.status}`)
-    const ct = resp.headers.get('content-type') ?? ''
-    if (!/html|text|xml/.test(ct)) throw new Error('o link não é uma página de texto')
-    const buf = await resp.arrayBuffer()
-    if (buf.byteLength > 6 * 1024 * 1024) throw new Error('página grande demais')
-    html = Buffer.from(buf).toString('utf8')
+    pagina = await buscarPaginaSegura(input.url, buscaDePagina.opcoes)
   } catch (e) {
-    throw new ErroHttp(502, `Não consegui ler o site: ${(e as Error).message}.`)
+    if (e instanceof ErroDeBusca) {
+      if (e.proibido) throw new ErroHttp(400, e.message, 'endereco_nao_permitido')
+      throw new ErroHttp(502, `Não consegui ler o site. ${e.message}`, 'site_fora')
+    }
+    throw e
   }
+  if (pagina.status < 200 || pagina.status >= 300) {
+    throw new ErroHttp(502, `Não consegui ler o site: ele respondeu ${pagina.status}.`, 'site_fora')
+  }
+  if (!/html|text|xml/.test(pagina.contentType)) {
+    throw new ErroHttp(400, 'O link não é uma página de texto. Para PDF ou DOCX, envie o arquivo.')
+  }
+  const html = pagina.corpo.toString('utf8')
+  const url = new URL(pagina.urlFinal)
   const { titulo, texto } = htmlParaTexto(html)
   if (texto.replace(/\s/g, '').length < 40) {
     throw new ErroHttp(400, 'A página não tem texto legível (talvez seja renderizada por JavaScript). Cole o conteúdo à mão, ou tente uma página mais simples.')
