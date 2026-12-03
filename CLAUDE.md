@@ -5,7 +5,8 @@
 Assistente autônomo de IA no **WhatsApp** que opera várias conversas em paralelo, cada uma com uma **"missão"** (vender, qualificar, orçar, cobrar, suporte…). Parceria **Pedro (Pethrus) × parceiro (Celiware)**. **Multi-tenant** (super-admin + tenants, isolamento por `tenant_id` + impersonação via `x-tenant-id`) — plataforma white-label.
 
 ## Como rodar
-Máquina nova → siga **[docs/SETUP.md](docs/SETUP.md)** (winget: Git + Node LTS + Docker Desktop → `docker compose -f infra/docker-compose.yml up -d db` → `cd apps/api && npm install` → `cp .env.example .env` → `npx prisma migrate dev` → `npm run dev`). Checar: `/health` e `/ready`.
+Máquina nova → siga **[docs/SETUP.md](docs/SETUP.md)** (winget: Git + Node LTS + Docker Desktop → `docker compose -f infra/docker-compose.yml up -d db` → `cd apps/api && npm install` → `cp .env.example .env` → `npx prisma migrate dev` → `npm run dev`). Checar: `/health` e `/ready` (o `/ready` dá 503 em até 3 s se o banco ou um worker parar).
+Testes: `DATABASE_URL_TESTE=<banco com "test" no nome> npm run test:preparar && npm run typecheck && npm test` em `apps/api` (unitários + integração, tudo com dublês: nada fala com WhatsApp, IA ou produção). Painel: `npm run lint && npm run build`; E2E `npm run test:e2e` com API e painel de pé. CI em `.github/workflows/ci.yml`. Backup/restauração: `infra/scripts/backup.sh` e `restaurar.sh` (ver docs/DEPLOY.md).
 
 ## Stack
 Node + **Fastify** + TS · **PostgreSQL** (via **Prisma**) · fila no Postgres + worker · **Evolution API** (WhatsApp, não-oficial) · IA **provider-agnostic** (OpenAI mini) · painel **React + Vite** · Docker Compose. Monólito modular; arquitetura em camadas (Apresentação → Aplicação → Domínio ← Infra) com Regra de Dependência.
