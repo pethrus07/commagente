@@ -6,7 +6,11 @@
 # ⚠️ Numa VPS de 4 GB, CONFIGURE SWAP antes de subir (ver docs/DEPLOY.md) — o Baileys
 # (Evolution) come RAM e sem swap o host pode travar (OOM).
 #
-# Uso na VPS:  docker compose -f infra/docker-compose.demo.yml up -d
+# Este arquivo é o de SERVIDOR: não tem senha padrão. Copie infra/.env.example para infra/.env,
+# preencha as três senhas (o compose recusa subir sem elas) e só então suba.
+#
+# Uso na VPS:  cp infra/.env.example infra/.env && nano infra/.env
+#              docker compose -f infra/docker-compose.demo.yml up -d
 
 services:
   # ─── Postgres ÚNICO: hospeda os bancos "zapagente" (app) e "evolution" ───
@@ -16,8 +20,10 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: zapagente
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-zapagente}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no arquivo infra/.env}
       POSTGRES_DB: zapagente
+      # senha do usuário "evolution", criado pelo init-db na 1ª subida
+      EVOLUTION_DB_PASSWORD: ${EVOLUTION_DB_PASSWORD:?defina EVOLUTION_DB_PASSWORD no arquivo infra/.env}
     ports:
       - "127.0.0.1:5432:5432" # só localhost — nunca exposto na internet
     volumes:
@@ -49,12 +55,12 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
-      AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:-zapagente-dev-key}
+      AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:?defina EVOLUTION_API_KEY no arquivo infra/.env}
       SERVER_URL: http://localhost:8080
       DATABASE_ENABLED: "true"
       DATABASE_PROVIDER: postgresql
       # aponta pro Postgres compartilhado (serviço "db"), banco "evolution"
-      DATABASE_CONNECTION_URI: postgresql://evolution:evolution@db:5432/evolution?schema=public
+      DATABASE_CONNECTION_URI: postgresql://evolution:${EVOLUTION_DB_PASSWORD:?defina EVOLUTION_DB_PASSWORD no arquivo infra/.env}@db:5432/evolution?schema=public
       DATABASE_CONNECTION_CLIENT_NAME: zapagente
       DATABASE_SAVE_DATA_INSTANCE: "true"
       DATABASE_SAVE_DATA_NEW_MESSAGE: "true"
