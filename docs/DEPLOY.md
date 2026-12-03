@@ -55,6 +55,8 @@ No `.env` de produção troque **todos** os segredos:
 - `WEBHOOK_SECRET` — `openssl rand -hex 16`.
 - `WEBHOOK_URL="http://host.docker.internal:3000/webhook/<WEBHOOK_SECRET>"` (o mesmo segredo).
 - `CORS_ORIGIN="https://seu-dominio"`.
+- `NODE_ENV=production` (recusa segredo fraco no boot) e `TRUST_PROXY=loopback` (o limite de tentativas de login enxerga o IP real atrás do Caddy).
+- As demais variáveis são opcionais; a lista completa, com o padrão de cada uma, está em `apps/api/.env.example`.
 
 ## 4. Infra (caminho ENXUTO — 4 GB) + banco + RAG
 ```bash
@@ -84,11 +86,24 @@ pm2 startup && pm2 save
 A API já inicia o **worker anti-bloqueio** + o **agendador** de missões programadas.
 
 ## 7. Painel + HTTPS (Caddy)
+Antes: o registro **A** do domínio já aponta para o IP do servidor e as portas 80 e 443 estão
+abertas no ufw (passo 1). Sem isso o Let's Encrypt não emite o certificado.
 ```bash
 cp ~/zapagente/infra/Caddyfile /etc/caddy/Caddyfile
-nano /etc/caddy/Caddyfile     # troque painel.seudominio.com pelo seu domínio/hostname
-systemctl reload caddy        # HTTPS automatico (Let's Encrypt)
+nano /etc/caddy/Caddyfile     # troque painel.seudominio.com pelo seu domínio/hostname (e o root, se a pasta for outra)
+caddy validate --config /etc/caddy/Caddyfile
+systemctl reload caddy        # HTTPS automático (Let's Encrypt)
 ```
+Conferir de fora do servidor:
+```bash
+curl -sI http://SEU_DOMINIO | head -3          # 308 para https
+curl -sI https://SEU_DOMINIO | grep -i strict  # Strict-Transport-Security presente
+curl -s https://SEU_DOMINIO/api/health         # {"ok":true,...,"versao":"..."}
+curl -s https://SEU_DOMINIO/api/ready          # 200 com db "up"; 503 se banco ou worker parou
+```
+`/api/health` diz só que a API está de pé; `/api/ready` confere o banco (prazo de 3 s) e se a
+fila, o agendador e o vigia de turnos estão batendo. Um monitor externo gratuito (UptimeRobot ou
+similar) apontado para `/api/ready` avisa quando o atendimento para.
 
 ## 8. Conectar o WhatsApp
 Abra `https://SEU_DOMINIO` → login super-admin → **troque a senha** → **Números** → cadastra o chip → **QR** → escaneia. Manda uma mensagem de teste e vê a IA responder.
@@ -104,10 +119,26 @@ Abra `https://SEU_DOMINIO` → login super-admin → **troque a senha** → **N�
   ```
   Diagnóstico rápido (o container não tem curl — use node): `docker exec zapagente-evolution node -e "fetch('http://host.docker.internal:3000/health').then(r=>r.text()).then(console.log).catch(e=>console.log('FAIL',e.message))"` — tem que responder `{"ok":true,...}`.
 - **"aguardando esta mensagem" (Baileys/não-oficial):** se o WhatsApp do remetente/destinatário mostra *"aguardando esta mensagem"*, a sessão **Baileys não conseguiu DECIFRAR** (E2E/Signal) e o Evolution **não emite `messages.upsert`** → o inbound **nunca chega na API** (não é bug nosso; agrava com sessão nova/reconexão). Mitiga reconectando a sessão; **fix definitivo = degrau 1 da escada (WhatsApp Cloud API oficial)** — ver [escada-api-oficial.md](escada-api-oficial.md).
-- **Backup do Postgres** (com 1 banco, os dois DBs saem juntos com `pg_dumpall`):
+- **Backup do Postgres:** `infra/scripts/backup.sh` grava um `pg_dump` por dia em `/root/backups`
+  (pasta só do root, 14 dias de histórico; backup pela metade nunca fica com nome de backup bom).
   ```bash
-  (crontab -l 2>/dev/null; echo "0 3 * * * docker exec zapagente-db pg_dumpall -U zapagente | gzip > /root/backup-\$(date +\%F).sql.gz") | crontab -
+  mkdir -p /root/backups
+  (crontab -l 2>/dev/null; echo "0 3 * * * /root/zapagente/infra/scripts/backup.sh >> /root/backups/backup.log 2>&1") | crontab -
+  /root/zapagente/infra/scripts/backup.sh   # roda uma vez agora para conferir
   ```
+  O arquivo tem dados de clientes (LGPD): cópia para fora do servidor vai criptografada.
+- **Restaurar** (testado em 03/12/2026 com Postgres 16: contagens de contas, contatos, mensagens,
+  missões e usuários iguais à origem, e a API subiu e aceitou login no banco restaurado):
+  ```bash
+  # 1) restaura num banco NOVO, sem tocar no que está em uso, e mostra as contagens
+  /root/zapagente/infra/scripts/restaurar.sh /root/backups/zapagente-AAAA-MM-DD-HHMM.dump
+  # 2) se estiver certo e for para trocar o banco em uso:
+  pm2 stop commagente-api
+  SUBSTITUIR=1 /root/zapagente/infra/scripts/restaurar.sh /root/backups/zapagente-AAAA-MM-DD-HHMM.dump zapagente
+  pm2 start commagente-api && curl -s localhost:3000/ready
+  ```
+  O backup cobre o banco do app. A sessão do WhatsApp (Evolution) não entra: depois de um
+  desastre, reconecte pelo QR Code.
 - **Teto de gasto na OpenAI** (a key é única do parceiro) — limite + alerta na conta.
 - **Segredos:** nenhum default (JWT / Postgres / Evolution / webhook).
 

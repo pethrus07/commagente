@@ -6,7 +6,7 @@
 #
 # Serve o painel (build estático) e faz proxy de /api e /webhook para a API (:3000).
 # A Evolution (:8080) e o Postgres (:5432) NÃO passam por aqui: ficam só em 127.0.0.1.
-# Na API, defina TRUST_PROXY=1 para o limite de tentativas enxergar o IP real de quem acessa.
+# Na API, defina TRUST_PROXY=loopback (ou 1) para o limite de tentativas enxergar o IP real de quem acessa.
 
 painel.seudominio.com {
 	encode zstd gzip
@@ -39,7 +39,7 @@ painel.seudominio.com {
 
 	# Painel React (build estático). SPA: rota desconhecida cai no index.html.
 	handle {
-		root * /root/commagente/apps/painel/dist
+		root * /root/zapagente/apps/painel/dist
 
 		# O painel só carrega script, estilo e dados deste mesmo domínio.
 		# `style-src 'unsafe-inline'`: o React escreve estilo direto no elemento em alguns pontos.
