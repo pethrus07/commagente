@@ -15,7 +15,7 @@ import { autenticar } from './core/auth.js'
 import { config } from './core/config.js'
 import { db } from './core/db.js'
 import { ErroHttp } from './core/erros.js'
-import { saudeDosWorkers } from './core/saude.js'
+import { comPrazo, saudeDosWorkers } from './core/saude.js'
 import { adminRotas } from './features/admin/admin.rotas.js'
 import { agendamentosRotas } from './features/agendamentos/agendamentos.rotas.js'
 import { authRotas } from './features/auth/auth.rotas.js'
@@ -150,11 +150,12 @@ export async function criarApp(opcoes: OpcoesApp = {}): Promise<FastifyInstance>
     noArHaSeg: Math.round(process.uptime()),
   }))
 
-  // readiness — banco responde e os workers estão batendo (fila, agendador, vigia de turnos)
+  // readiness — banco responde e os workers estão batendo (fila, agendador, vigia de turnos).
+  // O banco tem 3 s para responder: banco sumido vira 503 rápido, não uma requisição pendurada.
   app.get('/ready', async (_req, reply) => {
     let banco = false
     try {
-      await db.$queryRaw`SELECT 1`
+      await comPrazo(db.$queryRaw`SELECT 1`, 3000)
       banco = true
     } catch {
       /* banco fora */

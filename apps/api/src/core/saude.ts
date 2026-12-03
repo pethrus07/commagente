@@ -28,3 +28,16 @@ export function saudeDosWorkers(agora = Date.now()) {
 export function limparWorkers() {
   workers.clear()
 }
+
+/**
+ * Espera a promessa por no máximo `ms`. Passou do prazo, rejeita. O /ready usa isto para
+ * responder 503 em segundos quando o banco some sem fechar a conexão (rede caída, máquina
+ * travada): sem prazo, o SELECT 1 fica pendurado e quem monitora só vê o tempo esgotar.
+ */
+export function comPrazo<T>(promessa: Promise<T>, ms: number): Promise<T> {
+  let relogio: ReturnType<typeof setTimeout> | undefined
+  const prazo = new Promise<never>((_, rejeitar) => {
+    relogio = setTimeout(() => rejeitar(new Error(`sem resposta em ${ms} ms`)), ms)
+  })
+  return Promise.race([promessa, prazo]).finally(() => clearTimeout(relogio))
+}
