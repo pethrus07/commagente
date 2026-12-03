@@ -362,7 +362,7 @@ export function Contatos() {
   }
 
   const toggleSel = (id: string) =>
-    setSel((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
+    setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const toggleTodos = () =>
     setSel((s) => (s.size === visiveis.length ? new Set() : new Set(visiveis.map((c) => c.id))))
 
