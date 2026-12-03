@@ -57,3 +57,13 @@ function nomeArquivo(nome: string, mime: string): string {
   const base = nome.replace(/[^\w.-]+/g, '_') || 'midia'
   return !ext || base.toLowerCase().endsWith(ext) ? base : base + ext
 }
+
+// Isolamento: toda lista de mídias que chega de fora (missão, campanha, programada) só pode
+// apontar para arquivos do PRÓPRIO tenant. Sem isto dava para guardar o id da mídia de outro
+// tenant num recurso seu (o envio já filtrava, mas a referência cruzada ficava gravada).
+export async function conferirMidiasDoTenant(tenantId: string, ids?: string[] | null) {
+  const unicos = [...new Set(ids ?? [])]
+  if (unicos.length === 0) return
+  const achadas = await db.midia.count({ where: { tenantId, id: { in: unicos } } })
+  if (achadas !== unicos.length) throw new ErroHttp(400, 'Arquivo da biblioteca não encontrado.')
+}

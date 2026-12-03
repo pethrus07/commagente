@@ -45,7 +45,13 @@ function mensagemDeValidacao(err: ZodError): string {
   return campo ? `Dados inválidos no campo "${campo}": ${i.message}` : `Dados inválidos: ${i.message}`
 }
 
-export async function criarApp(opcoes: { logger?: boolean } = {}): Promise<FastifyInstance> {
+export interface OpcoesApp {
+  logger?: boolean
+  /** chamado a cada rota registrada (o teste de isolamento usa para não esquecer rota nova) */
+  aoRota?: (rota: { metodo: string; url: string }) => void
+}
+
+export async function criarApp(opcoes: OpcoesApp = {}): Promise<FastifyInstance> {
   const app = Fastify({
     logger:
       opcoes.logger === false
@@ -59,6 +65,13 @@ export async function criarApp(opcoes: { logger?: boolean } = {}): Promise<Fasti
     // atrás do Caddy o IP real vem no X-Forwarded-For; só vale se TRUST_PROXY disser em quem confiar
     trustProxy: config.trustProxy,
   })
+
+  if (opcoes.aoRota) {
+    const avisar = opcoes.aoRota
+    app.addHook('onRoute', (r) => {
+      for (const metodo of [r.method].flat()) if (metodo !== 'HEAD') avisar({ metodo, url: r.url })
+    })
+  }
 
   // segurança HTTP: cabeçalhos seguros (API JSON — sem CSP de página; a CSP do painel é do Caddy).
   await app.register(fastifyHelmet, { contentSecurityPolicy: false })

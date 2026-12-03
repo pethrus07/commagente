@@ -5,6 +5,7 @@ import { conferirDono, tenantAtual } from '../../core/contexto.js'
 import { db } from '../../core/db.js'
 import { ErroHttp } from '../../core/erros.js'
 import { ia } from '../../core/ia/index.js'
+import { conferirMidiasDoTenant } from '../midia/midia.caso-uso.js'
 import { lerCamadaDna } from '../tenant/tenant.dna.js'
 import { criarMissaoEmLote, iniciarMissoesConfiguradas } from '../missoes/missoes.caso-uso.js'
 
@@ -120,6 +121,7 @@ export async function criarCampanha(input: DefCampanha & Alvo) {
   const tenantId = await tenantAtual()
   const numero = await db.numeroWhatsapp.findUnique({ where: { id: input.numeroId } })
   if (!numero || numero.tenantId !== tenantId) throw new ErroHttp(404, 'Número não encontrado')
+  await conferirMidiasDoTenant(tenantId, input.midiaIds)
 
   const campanha = await db.campanha.create({
     data: {
@@ -212,6 +214,7 @@ export async function editarCampanha(
   const campanha = await db.campanha.findUnique({ where: { id }, select: { tenantId: true } })
   if (!campanha) throw new ErroHttp(404, 'Campanha não encontrada')
   await conferirDono(campanha.tenantId)
+  await conferirMidiasDoTenant(campanha.tenantId, patch.midiaIds)
   const data: Prisma.CampanhaUpdateInput = {}
   if (patch.nome !== undefined) data.nome = patch.nome
   if (patch.tipo !== undefined) data.tipo = patch.tipo

@@ -2,7 +2,7 @@
 // IA e WhatsApp no dublê. Rodam em série (um banco só) com `npm run test:integ`.
 import { randomUUID } from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
-import { criarApp } from '../app.js'
+import { criarApp, type OpcoesApp } from '../app.js'
 import { db } from '../core/db.js'
 import { ritmo } from '../core/espera.js'
 import { controleDuble } from '../core/evolution/provedor-duble.js'
@@ -17,11 +17,11 @@ function conferirBancoDeTeste() {
   if (!/test/i.test(nome)) throw new Error(`Recusei rodar: o banco "${nome}" não parece de teste (o nome precisa conter "test").`)
 }
 
-export async function abrirApp(): Promise<FastifyInstance> {
+export async function abrirApp(opcoes: OpcoesApp = {}): Promise<FastifyInstance> {
   conferirBancoDeTeste()
   ritmo.fator = 0 // sem "digitando…" nos testes
   controleDuble.limpar()
-  const app = await criarApp({ logger: false })
+  const app = await criarApp({ logger: false, ...opcoes })
   await app.ready()
   return app
 }

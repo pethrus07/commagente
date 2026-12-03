@@ -6,7 +6,7 @@ import { ErroHttp } from '../../core/erros.js'
 import { processarTurno } from '../conversa/conversa.caso-uso.js'
 import { jitterMs } from '../fila/fila.dominio.js'
 import { filaRepo } from '../fila/fila.repo.js'
-import { midiaParaEnvio } from '../midia/midia.caso-uso.js'
+import { conferirMidiasDoTenant, midiaParaEnvio } from '../midia/midia.caso-uso.js'
 import { missoesRepo } from '../missoes/missoes.repo.js'
 import { agendamentosRepo } from './agendamentos.repo.js'
 import { cicloRef, ehDiaDeDisparo, horarioJaChegou, ymd } from './agendamentos.dominio.js'
@@ -147,6 +147,7 @@ export async function listarAgendamentos() {
 export async function criarAgendamento(input: DefAgendamento & { telefone: string; nomeContato?: string }) {
   const tenantId = await tenantAtual()
   await conferirNumero(input.numeroId, tenantId)
+  await conferirMidiasDoTenant(tenantId, input.midiaIds)
   validarBase(input)
   if (USA_DIA_MES.includes(input.recorrencia) && !diaValido(input.diaDoMes))
     throw new ErroHttp(400, 'diaDoMes deve ser um número de 1 a 31.')
@@ -161,6 +162,7 @@ export async function criarAgendamentosEmLote(
 ) {
   const tenantId = await tenantAtual()
   await conferirNumero(input.numeroId, tenantId)
+  await conferirMidiasDoTenant(tenantId, input.midiaIds)
   validarBase(input)
   let criados = 0
   let ignorados = 0
@@ -202,6 +204,7 @@ export async function editarAgendamento(
   const ag = await agendamentosRepo.buscar(id)
   if (!ag) throw new ErroHttp(404, 'Agendamento não encontrado')
   await conferirDono(ag.tenantId)
+  await conferirMidiasDoTenant(ag.tenantId, patch.midiaIds)
   if (patch.diaDoMes !== undefined && !diaValido(patch.diaDoMes))
     throw new ErroHttp(400, 'diaDoMes deve ser 1 a 31.')
   return agendamentosRepo.atualizar(id, patch)
