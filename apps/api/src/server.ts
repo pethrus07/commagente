@@ -10,6 +10,7 @@ import { config } from './core/config.js'
 import { db } from './core/db.js'
 import { seedInicial } from './core/seed.js'
 import { iniciarAgendador } from './features/agendamentos/agendamentos.worker.js'
+import { iniciarVigiaDeTurnos } from './features/conversa/turnos.vigia.js'
 import { iniciarWorker } from './features/fila/fila.worker.js'
 import { iniciarReconciliadorNumeros } from './features/numeros/numeros.reconciliador.js'
 
@@ -27,6 +28,7 @@ try {
   iniciarWorker() // motor anti-bloqueio: consome a fila_envio no ritmo humano
   iniciarAgendador() // missões programadas: dispara o que "vence hoje"
   iniciarReconciliadorNumeros() // backstop: detecta chip caído (status real da Evolution)
+  iniciarVigiaDeTurnos() // cliente esperando a IA (turno perdido em reinício/queda) é reagendado ou escalado
 } catch (err) {
   app.log.error(err)
   process.exit(1)

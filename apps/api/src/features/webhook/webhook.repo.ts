@@ -88,18 +88,18 @@ export const webhookRepo = {
   },
 
   // status de entrega/leitura → atualiza a mensagem de SAÍDA correspondente
-  atualizarStatusSaida(providerMsgId: string, statusEnvio: StatusEnvio) {
+  atualizarStatusSaida(tenantId: string, providerMsgId: string, statusEnvio: StatusEnvio) {
     return db.mensagem.updateMany({
-      where: { providerMsgId, direcao: 'out' },
+      where: { tenantId, providerMsgId, direcao: 'out' },
       data: { statusEnvio },
     })
   },
 
   // acha a mensagem de SAÍDA por providerMsgId + o contexto pra decidir reentrega/escala.
   // Usado quando o status de entrega volta 'erro' (aceita pela Evolution mas NÃO entregue).
-  acharSaidaPorProviderMsgId(providerMsgId: string) {
+  acharSaidaPorProviderMsgId(tenantId: string, providerMsgId: string) {
     return db.mensagem.findFirst({
-      where: { providerMsgId, direcao: 'out' },
+      where: { tenantId, providerMsgId, direcao: 'out' },
       select: {
         conteudo: true,
         contatoId: true,

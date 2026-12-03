@@ -3,11 +3,10 @@
 import { config } from '../../core/config.js'
 import { conferirDono } from '../../core/contexto.js'
 import { db } from '../../core/db.js'
-import { whatsapp } from '../../core/evolution/index.js'
 import { ErroHttp } from '../../core/erros.js'
+import { esperar } from '../../core/espera.js'
 import { ia } from '../../core/ia/index.js'
 import { SaidaIASchema, type SaidaIA, type UsoIA } from '../../core/ia/porta-ia.js'
-import { telefoneBR } from '../../core/telefone.js'
 import { conhecimentoRelevante } from '../conhecimento/conhecimento.caso-uso.js'
 import { conhecimentoRepo } from '../conhecimento/conhecimento.repo.js'
 import { jitterMs } from '../fila/fila.dominio.js'
@@ -19,6 +18,7 @@ import { missoesRepo } from '../missoes/missoes.repo.js'
 import { lerRoteiro, lerEstado, avancar } from '../roteiro/roteiro.dominio.js'
 import { lerEstilo } from '../tenant/tenant.estilo.js'
 import { conversaRepo } from './conversa.repo.js'
+import { avisarEscalonamento, escalarPorFalha } from './escalada.js'
 
 // período do dia no fuso do tenant → a IA cumprimenta certo (bom dia/tarde/noite)
 function periodoDoDia(agora: Date): 'manhã' | 'tarde' | 'noite' {
@@ -54,9 +54,13 @@ export async function processarTurno(missaoId: string) {
 // Se o lead manda várias mensagens seguidas, elas se ACUMULAM (cada uma reinicia a
 // janela) e viram UM ÚNICO turno — a IA responde tudo de uma vez, sem duplicar.
 const turnosAgendados = new Map<string, ReturnType<typeof setTimeout>>()
-const DEBOUNCE_MS = 7000
+// 7 s de janela em produção; os testes encurtam (`temposTurno.debounceMs = 0`).
+export const temposTurno = { debounceMs: 7000, novaTentativaIaMs: 1500 }
 
-export function agendarTurno(missaoId: string, delayMs = DEBOUNCE_MS) {
+// ⚠️ Este timer mora na MEMÓRIA do processo: se a API reinicia entre a mensagem do cliente e o
+// disparo, ele some. Quem cobre esse buraco é o vigia de turnos (turnos.vigia.ts), que varre o
+// banco atrás de cliente esperando e reagenda.
+export function agendarTurno(missaoId: string, delayMs = temposTurno.debounceMs) {
   const anterior = turnosAgendados.get(missaoId)
   if (anterior) clearTimeout(anterior)
   const t = setTimeout(() => {
@@ -66,6 +70,17 @@ export function agendarTurno(missaoId: string, delayMs = DEBOUNCE_MS) {
     )
   }, delayMs)
   turnosAgendados.set(missaoId, t)
+}
+
+// há turno agendado ou rodando para esta missão? (o vigia não reagenda por cima)
+export function turnoEmCurso(missaoId: string): boolean {
+  return turnosAgendados.has(missaoId) || turnosAtivos.has(missaoId)
+}
+
+// só para teste/desligamento: cancela o que está agendado em memória
+export function cancelarTurnosAgendados() {
+  for (const t of turnosAgendados.values()) clearTimeout(t)
+  turnosAgendados.clear()
 }
 
 // Instrumentação de custo (só super-admin vê): acumula os tokens de uma chamada ao provedor
@@ -82,56 +97,6 @@ function registrarUso(missaoId: string, uso?: UsoIA) {
       },
     })
     .catch((err) => console.error('[custo] incremento de tokens falhou:', err))
-}
-
-// Anti-rajada do aviso de escalonamento: numa queda da OpenAI, TODAS as missões ativas
-// escalam de uma vez → seria uma rajada de self-sends direto no chip (fora da fila anti-ban).
-// Este throttle por instância coalesce a rajada (1 aviso / janela); o operador ainda vê tudo
-// no inbox de Escalados (fonte da verdade). [P2-4] Ideal futuro: item de fila com destino próprio.
-const ultimoAvisoPorInstancia = new Map<string, number>()
-const JANELA_AVISO_MS = 20_000
-
-// Avisa o operador no WhatsApp quando uma conversa escala (reusa o self-send validado:
-// o número entrega mensagem pra ele mesmo). Best-effort — NUNCA derruba o turno.
-// Destino = numeroAviso configurado, senão o próprio número (self-send funciona). Normaliza com o
-// DDI 55 (telefoneBR): sem o 55 o JID fica inválido (exists:false) e o aviso não sai.
-async function avisarEscalonamento(
-  missao: {
-    id: string
-    tenantId: string
-    numero: {
-      avisarEscalonamento: boolean
-      numeroAviso: string | null
-      telefone: string
-      instanciaEvolution: string
-    }
-    contato: { nome: string | null; telefone: string }
-  },
-  motivo?: string | null,
-) {
-  const n = missao.numero
-  if (!n?.avisarEscalonamento) return
-  const destino = telefoneBR(n.numeroAviso || n.telefone || '')
-  if (destino.length < 10) return
-  // anti-rajada: numa queda de IA em massa, não dispara N self-sends seguidos no mesmo chip
-  const agora = Date.now()
-  if (agora - (ultimoAvisoPorInstancia.get(n.instanciaEvolution) ?? 0) < JANELA_AVISO_MS) return
-  ultimoAvisoPorInstancia.set(n.instanciaEvolution, agora)
-  const quem = missao.contato?.nome
-    ? `${missao.contato.nome} (+${missao.contato.telefone})`
-    : `+${missao.contato?.telefone ?? '?'}`
-  try {
-    await whatsapp.enviarTexto(
-      n.instanciaEvolution,
-      destino,
-      `🔔 Conversa escalada — ${quem} precisa de você.\nMotivo: ${motivo || 'atendimento humano'}.\nAbra o painel pra assumir.`,
-    )
-    await db.evento.create({
-      data: { tenantId: missao.tenantId, missaoId: missao.id, tipo: 'aviso_escalonamento', dados: { destino } },
-    })
-  } catch (e) {
-    console.error('[aviso-escalonamento] falhou (ignorado):', (e as Error)?.message)
-  }
 }
 
 async function executarTurno(missaoId: string) {
@@ -172,29 +137,28 @@ async function executarTurno(missaoId: string) {
   // 2) chama a IA e 3) VALIDA o contrato (guardrail — nunca confia cego no modelo).
   // Se a IA falhar (ex.: OpenAI 401/429), NÃO some em silêncio: registra o erro,
   // escala pra um humano (aparece no inbox de Escalados) e para.
-  let saida: SaidaIA
-  try {
-    const r = await ia.gerar(ctx)
-    saida = SaidaIASchema.parse(r.saida)
-    registrarUso(missaoId, r.uso)
-  } catch (err) {
-    await db.evento.create({
-      data: {
-        tenantId: missao.tenantId,
-        missaoId,
-        tipo: 'erro_ia',
-        dados: { erro: String((err as Error)?.message ?? err).slice(0, 300) },
-      },
-    })
-    const pausa = { iaPausada: true, motivoEscala: 'Falha na IA — precisa de um humano' }
-    if (podeTransicionar(missao.estado, 'escalada')) {
-      await missoesRepo.atualizarEstado(missaoId, 'escalada', pausa)
-    } else {
-      await missoesRepo.atualizar(missaoId, pausa)
+  // Uma NOVA TENTATIVA antes de desistir: boa parte das falhas do provedor (429, timeout) passa
+  // em segundos, e escalar na primeira deixava o cliente esperando um humano à toa.
+  let saidaOuNada: SaidaIA | null = null
+  let erroIa: unknown = null
+  for (let tentativa = 1; tentativa <= 2 && !saidaOuNada; tentativa++) {
+    try {
+      const r = await ia.gerar(ctx)
+      saidaOuNada = SaidaIASchema.parse(r.saida)
+      registrarUso(missaoId, r.uso)
+    } catch (err) {
+      erroIa = err
+      if (tentativa === 1) await esperar(temposTurno.novaTentativaIaMs)
     }
-    await avisarEscalonamento(missao, 'Falha na IA — precisa de um humano')
+  }
+  if (!saidaOuNada) {
+    await escalarPorFalha(missaoId, 'erro_ia', 'Falha na IA — precisa de um humano', {
+      erro: String((erroIa as Error)?.message ?? erroIa).slice(0, 300),
+      tentativas: 2,
+    })
     return { ok: false as const, erro_ia: true }
   }
+  const saida: SaidaIA = saidaOuNada
 
   // 4) memória: mescla fatos novos na missão E no perfil do contato (individual, persiste)
   if (saida.fatos_novos && Object.keys(saida.fatos_novos).length > 0) {
@@ -327,13 +291,7 @@ async function executarTurno(missaoId: string) {
   } catch (e) {
     // a IA GEROU a resposta mas não deu pra enfileirar (DB/etc.) → NÃO deixa sumir: escala pro humano.
     console.error('[conversa] enfileirar falhou → escalando:', (e as Error)?.message)
-    const pausa = { iaPausada: true, motivoEscala: 'Falha ao enfileirar a resposta — precisa de um humano' }
-    if (podeTransicionar(missao.estado, 'escalada')) {
-      await missoesRepo.atualizarEstado(missaoId, 'escalada', pausa)
-    } else {
-      await missoesRepo.atualizar(missaoId, pausa)
-    }
-    await avisarEscalonamento(missao, 'Falha ao enfileirar a resposta gerada')
+    await escalarPorFalha(missaoId, 'erro_enfileirar', 'Falha ao enfileirar a resposta — precisa de um humano')
     return { ok: false as const, erro_enfileirar: true }
   }
   // 7b) MÍDIA: se a IA decidiu enviar um arquivo da biblioteca, enfileira LOGO APÓS o texto.

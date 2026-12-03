@@ -4,6 +4,7 @@ import { config } from '../../core/config.js'
 import { ErroHttp } from '../../core/erros.js'
 import { telefoneBR } from '../../core/telefone.js'
 import { whatsapp } from '../../core/evolution/index.js'
+import { ponteFalhou, ponteRespondeu } from '../../core/evolution/saude-ponte.js'
 import type { PortaWhatsApp, QrCode } from '../../core/evolution/porta-whatsapp.js'
 import { conferirDono, tenantAtual } from '../../core/contexto.js'
 import { tetoDiarioPorEstagio } from '../fila/fila.dominio.js'
@@ -12,6 +13,19 @@ import { numerosRepo } from './numeros.repo.js'
 
 // injeta a porta (aqui, o adapter Evolution)
 const wa: PortaWhatsApp = whatsapp
+
+// Chamada à ponte feita a pedido de alguém no painel: se ela não responde, a pessoa precisa
+// de uma frase que entenda (502), não de "erro interno" (era 500 quando a Evolution caía).
+async function naPonte<T>(acao: () => Promise<T>): Promise<T> {
+  try {
+    const r = await acao()
+    ponteRespondeu()
+    return r
+  } catch (e) {
+    ponteFalhou(e)
+    throw new ErroHttp(502, 'Não consegui falar com o WhatsApp agora. Tente de novo em instantes.', 'whatsapp_fora')
+  }
+}
 
 export async function cadastrarNumero(telefone: string, instancia?: string, apelido?: string | null) {
   const tenantId = await tenantAtual()
@@ -87,10 +101,12 @@ export async function enviarAvisoTeste(id: string) {
     throw new ErroHttp(409, 'Conecte o número antes de testar o aviso.')
   const destino = telefoneBR(numero.numeroAviso || numero.telefone || '')
   if (destino.length < 10) throw new ErroHttp(400, 'Número de aviso inválido.')
-  await wa.enviarTexto(
-    numero.instanciaEvolution,
-    destino,
-    '🔔 Teste de aviso — Commagente. Se você recebeu isto, os avisos de escalonamento chegam neste WhatsApp.',
+  await naPonte(() =>
+    wa.enviarTexto(
+      numero.instanciaEvolution,
+      destino,
+      '🔔 Teste de aviso — Commagente. Se você recebeu isto, os avisos de escalonamento chegam neste WhatsApp.',
+    ),
   )
   return { ok: true as const, destino }
 }
@@ -107,10 +123,10 @@ export async function conectarNumero(id: string): Promise<QrCode> {
   } catch {
     // instância já existe → segue direto pro connect
   }
-  await wa.configurarWebhook(instancia, config.webhookUrl)
+  await naPonte(() => wa.configurarWebhook(instancia, config.webhookUrl))
   await numerosRepo.atualizarStatus(id, 'conectando')
 
-  return wa.conectar(instancia) // { base64, codigo } — QR pra escanear
+  return naPonte(() => wa.conectar(instancia)) // { base64, codigo } — QR pra escanear
 }
 
 // DESCONECTA (logout) o chip: a sessão cai, o número FICA no sistema pra reconectar depois.
@@ -147,7 +163,7 @@ export async function statusNumero(id: string) {
   if (!numero) throw new ErroHttp(404, 'Número não encontrado')
   await conferirDono(numero.tenantId)
 
-  const status = await wa.statusConexao(numero.instanciaEvolution)
+  const status = await naPonte(() => wa.statusConexao(numero.instanciaEvolution))
   await numerosRepo.atualizarStatus(id, status)
   return {
     id,
