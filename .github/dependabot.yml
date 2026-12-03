@@ -1,0 +1,17 @@
+# Atualizações de dependência em pull request, uma vez por semana, agrupadas por pasta.
+# Major (zod 3 → 4, prisma 6 → 7...) vem separado: muda API e pede revisão de código.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /apps/api
+    schedule: { interval: weekly }
+    groups:
+      menores: { update-types: [minor, patch] }
+  - package-ecosystem: npm
+    directory: /apps/painel
+    schedule: { interval: weekly }
+    groups:
+      menores: { update-types: [minor, patch] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
