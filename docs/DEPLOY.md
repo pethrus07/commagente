@@ -44,8 +44,10 @@ npm i -g pm2
 
 ## 3. Código + segredos
 ```bash
-git clone https://SEU_TOKEN@github.com/pethrus07/zapagente.git
-cd zapagente/apps/api && cp .env.example .env && nano .env
+# repositório público: clone sem token (token na URL fica gravado no .git/config e no histórico do shell).
+# A pasta continua "zapagente" porque o Caddyfile, o cron do backup e o pm2 apontam para ela.
+git clone https://github.com/pethrus07/commagente.git ~/zapagente
+cd ~/zapagente/apps/api && cp .env.example .env && chmod 600 .env && nano .env
 ```
 No `.env` de produção troque **todos** os segredos:
 - `DATABASE_URL="postgresql://zapagente:<senha>@localhost:5432/zapagente?schema=public"` (a `<senha>` = `POSTGRES_PASSWORD` do passo 4).
