@@ -111,8 +111,8 @@ const LISTAS: Caso[] = [
 // própria. Entram aqui para a conferência de cobertura; cada uma tem teste no seu arquivo.
 const SO_DO_PROPRIO: string[] = [
   'OPTIONS *', 'GET /health', 'GET /ready',
-  'POST /auth/login', 'GET /auth/eu', 'POST /auth/aceitar-termos',
-  'GET /admin/tenants', 'POST /admin/tenants',
+  'POST /auth/login', 'GET /auth/eu', 'POST /auth/aceitar-termos', 'POST /auth/trocar-senha',
+  'GET /admin/tenants', 'POST /admin/tenants', 'GET /admin/tenants/:id/usuarios', 'POST /admin/tenants/:id/redefinir-senha',
   'GET /webhook', 'GET /webhook/:segredo', 'POST /webhook', 'POST /webhook/:segredo',
   'POST /contatos', 'POST /contatos/importar', 'POST /tags', 'POST /conhecimento', 'POST /conhecimento/importar-documento',
   'POST /conhecimento/importar-url', 'POST /midia', 'POST /numeros', 'PATCH /tenant',
@@ -266,5 +266,7 @@ test('id que não é UUID vira 400, nunca 500', { skip: pular }, async () => {
 
 test('área /admin: usuário de tenant recebe 403', { skip: pular }, async () => {
   assert.equal((await chamar(app, b.token, 'GET', '/admin/tenants')).status, 403)
-  assert.equal((await chamar(app, b.token, 'POST', '/admin/tenants', { nome: 'x', adminEmail: 'x@teste.local', adminSenha: 'uma-senha-qualquer' })).status, 403)
+  assert.equal((await chamar(app, b.token, 'POST', '/admin/tenants', { nome: 'x', adminEmail: 'x@teste.local' })).status, 403)
+  assert.equal((await chamar(app, b.token, 'GET', `/admin/tenants/${a.tenantId}/usuarios`)).status, 403)
+  assert.equal((await chamar(app, b.token, 'POST', `/admin/tenants/${a.tenantId}/redefinir-senha`, {})).status, 403)
 })

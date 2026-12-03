@@ -119,6 +119,7 @@ export async function criarApp(opcoes: OpcoesApp = {}): Promise<FastifyInstance>
     }
     if (err instanceof ErroHttp) {
       if (err.statusCode >= 500) req.log.error({ err }, 'erro de aplicação')
+      if (err.esperarSeg) reply.header('retry-after', String(err.esperarSeg))
       return reply.code(err.statusCode).send({ ok: false, erro: err.message, ...(err.codigo ? { codigo: err.codigo } : {}) })
     }
     const status = (err as FastifyError).statusCode ?? 500

@@ -104,6 +104,8 @@ export function montarConfig(env: Env) {
     login: {
       maxTentativas: inteiro(env.LOGIN_MAX_TENTATIVAS, 5),
       bloqueioMin: inteiro(env.LOGIN_BLOQUEIO_MIN, 15),
+      // teto de tentativas de login por IP por minuto (lista de e-mails testada do mesmo lugar)
+      maxPorIpMin: inteiro(env.LOGIN_MAX_POR_IP_MIN, 30),
     },
 
     // LGPD — retenção: apaga mensagens mais antigas que N dias. 0 = desligado (guarda tudo).

@@ -4,6 +4,8 @@
 export class ErroHttp extends Error {
   statusCode: number
   codigo?: string
+  /** para 429: em quantos segundos dá para tentar de novo (vira o cabeçalho Retry-After) */
+  esperarSeg?: number
   constructor(statusCode: number, mensagem: string, codigo?: string) {
     super(mensagem)
     this.statusCode = statusCode
