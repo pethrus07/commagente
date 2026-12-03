@@ -22,11 +22,17 @@ function inteiro(v: string | undefined, padrao: number): number {
 
 // TRUST_PROXY: vazio = não confia em proxy (IP = o da conexão). Atrás do Caddy na mesma
 // máquina use "loopback"; número = quantidade de saltos; "true" = confia em todos (evite).
-function lerTrustProxy(v: string | undefined): boolean | number | string {
+// TRUST_PROXY: `true`/`false`, uma lista de IPs/redes ("127.0.0.1, 172.16.0.0/12") ou um número
+// de saltos ("1" = confia só no proxy imediatamente à frente, o Caddy).
+type ConfiancaNoProxy = boolean | string | ((endereco: string, salto: number) => boolean)
+function lerTrustProxy(v: string | undefined): ConfiancaNoProxy {
   if (!v) return false
   if (v === 'true') return true
   if (v === 'false') return false
-  if (/^\d+$/.test(v)) return Number(v)
+  if (/^\d+$/.test(v)) {
+    const saltos = Number(v)
+    return (_endereco, salto) => salto < saltos
+  }
   return v
 }
 

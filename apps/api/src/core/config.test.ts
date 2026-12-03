@@ -52,6 +52,9 @@ test('tenant de demonstração só nasce com SEED_DEMO=1 e nunca em produção',
 test('TRUST_PROXY: vazio não confia; número vira saltos; nome passa adiante', () => {
   const base = { DATABASE_URL: 'postgresql://a:b@c/d' }
   assert.equal(montarConfig({ ...base }).trustProxy, false)
-  assert.equal(montarConfig({ ...base, TRUST_PROXY: '1' }).trustProxy, 1)
+  const umSalto = montarConfig({ ...base, TRUST_PROXY: '1' }).trustProxy
+  assert.ok(typeof umSalto === 'function')
+  assert.equal(umSalto('10.0.0.1', 0), true, 'o proxy logo à frente é de confiança')
+  assert.equal(umSalto('10.0.0.1', 1), false, 'o que vem antes dele não é')
   assert.equal(montarConfig({ ...base, TRUST_PROXY: 'loopback' }).trustProxy, 'loopback')
 })

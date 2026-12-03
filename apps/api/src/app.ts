@@ -9,7 +9,7 @@ import fastifyCors from '@fastify/cors'
 import fastifyHelmet from '@fastify/helmet'
 import fastifyJwt from '@fastify/jwt'
 import fastifyRateLimit from '@fastify/rate-limit'
-import Fastify, { type FastifyError, type FastifyInstance } from 'fastify'
+import Fastify, { type FastifyError, type FastifyInstance, type FastifyServerOptions } from 'fastify'
 import { ZodError } from 'zod'
 import { autenticar } from './core/auth.js'
 import { config } from './core/config.js'
@@ -52,7 +52,8 @@ export interface OpcoesApp {
 }
 
 export async function criarApp(opcoes: OpcoesApp = {}): Promise<FastifyInstance> {
-  const app = Fastify({
+  // opções tipadas à parte: assim o Fastify escolhe a assinatura de HTTP/1 (a do nosso servidor)
+  const opcoesDoFastify: FastifyServerOptions = {
     logger:
       opcoes.logger === false
         ? false
@@ -64,7 +65,8 @@ export async function criarApp(opcoes: OpcoesApp = {}): Promise<FastifyInstance>
           },
     // atrás do Caddy o IP real vem no X-Forwarded-For; só vale se TRUST_PROXY disser em quem confiar
     trustProxy: config.trustProxy,
-  })
+  }
+  const app = Fastify(opcoesDoFastify)
 
   if (opcoes.aoRota) {
     const avisar = opcoes.aoRota
