@@ -445,19 +445,32 @@ O super-admin escolhe o tenant com o header `x-tenant-id`.
 
 ## 8 · O painel
 
-React 19 + Vite + Tailwind v4, **sem react-router**: `App.tsx` guarda um estado de rota e
-renderiza a página. É pequeno e funciona; o custo é não ter URL por página (a aba aberta não é
-linkável e o botão voltar do navegador não navega no app).
+React 19 + Vite + Tailwind v4, **sem react-router**: `App.tsx` guarda a rota no `hash` do
+endereço (`#/missoes`, `#/conversa/<id>`), então voltar, recarregar e mandar o link de uma
+conversa funcionam sem biblioteca de rotas.
+
+- **Saúde à vista** (`components/Saude.tsx`): o `App` lê `/stats` a cada 10 s e alimenta o selo do
+  WhatsApp no topo de todas as telas, a faixa de alertas críticos (cliente sem resposta, falha de
+  envio, WhatsApp fora) e o contador de Escalados no menu. Uma leitura só para tudo.
+- **Primeiro acesso** (`components/TrocarSenha.tsx`): conta com senha temporária só vê a tela
+  "crie a sua senha"; a API responde 403 `troca_de_senha_obrigatoria` e o `lib/api.ts` leva o App
+  para essa tela.
+- **Base de UI** (`lib/ui.tsx` + `index.css`): cores de marca e foco em tokens (`--accent`,
+  `--focus`, `--subtle` com contraste AA nos dois temas); `Campo` (rótulo sempre ligado ao campo),
+  `Modal` (Esc, foco preso e devolvido), `Aviso`, `Carregando`, `ErroAoCarregar`, `EmptyState`.
+  No celular todo botão e campo tem 44 px de altura mínima e o foco é sempre visível.
 
 - `lib/api.ts` — o cliente HTTP: prefixo `/api` (o Vite faz proxy para a porta 3000, então **não
-  há CORS em dev**), injeta o token e o `x-tenant-id`, e um 401 dispara o logout global.
+  há CORS em dev**), injeta o token e o `x-tenant-id`, e um 401 dispara o logout global. Erro vira
+  `ErroApi` com frase para a pessoa e `codigo` estável (sem conexão, sessão expirada).
 - `lib/auth.ts` — sessão no `localStorage` (token, usuário, tenant selecionado).
 - `lib/tema.ts` — claro/escuro por `data-theme`, aplicado **antes** do React montar (evita flash).
 - **Espelhos**: `lib/dna.ts`, `lib/roteiro.ts`, `lib/estilos-conversa.ts` e `lib/types.ts`
   duplicam de propósito tipos e listas que vivem no domínio da API. Não há pacote compartilhado —
   **mexeu de um lado, mexa do outro** (está escrito no cabeçalho de cada um).
-- **Páginas** (uma por aba): Dashboard, Inteligência, Missões, Detalhe da missão, Campanhas,
-  Programadas, Escalados, Contatos, Tags, DNA, Voz & estilo, Biblioteca, Números, Tenants, Login.
+- **Páginas** (uma por aba; entre parênteses o nome no menu): Dashboard (Início), Inteligência,
+  Missões, Detalhe da missão, Campanhas, Programadas, Escalados, Contatos, Tags, DNA, Voz e estilo,
+  Biblioteca, Números (WhatsApp), Tenants (Clientes), Login.
 - **Componentes de peso**: `AssistenteMissao` (o builder em 3 passos: modelo, ajustar, contatos),
   `EditorRoteiro` (a sequência guiada), `EditorDnaCamada` (Herdar/Substituir/Combinar),
   `EstiloControles` (com preview vivo), `SeletorContatos`, `SeletorMidia`, `TermosModal`.
@@ -555,19 +568,23 @@ Herança de nome: o produto se chama Commagente desde 28/07/2026, mas a infra vi
 
 | O quê | Comando | Estado em 09/09/2026 |
 |---|---|---|
-| Testes de unidade (domínio puro) | de `apps/api/`: `npx tsx --test src/**/*.test.ts` | **61/61 passando**, 8 arquivos, menos de 1 s |
-| Tipos da API | de `apps/api/`: `npx tsc -p tsconfig.json --noEmit` | — |
+| Testes de unidade | de `apps/api/`: `npm run test:unit` | **88/88** em 03/12/2026 |
+| Testes de integração (Fastify + Postgres de teste, dublês de WhatsApp e IA) | de `apps/api/`: `DATABASE_URL_TESTE=... npm run test:preparar && npm run test:integ` | **51/51** em 03/12/2026 |
+| Tipos da API | de `apps/api/`: `npm run typecheck` | — |
+| Build de produção | de `apps/api/`: `npm run build && node dist/server.js` | sobe a partir de clone limpo (03/12/2026) |
+| Backup e restauração | `infra/scripts/backup.sh` e `restaurar.sh` ([DEPLOY.md](DEPLOY.md)) | testados com Postgres 16 em 03/12/2026 |
+| CI | `.github/workflows/ci.yml` | tipos, testes e build da API; lint, tipos e build do painel |
 | Tipos e build do painel | de `apps/painel/`: `npm run build` | — |
 | Lint do painel | de `apps/painel/`: `npm run lint` (oxlint) | — |
 | E2E de fluxo | de `e2e/`: `npm test` (Playwright) | exige banco, API e painel de pé |
 | E2E do painel (desktop e mobile) | de `apps/painel/`: `npm run test:e2e` | idem |
 | API viva | `curl localhost:3000/health` e `/ready` | — |
 
-Os oito arquivos de teste cobrem o que **é** o produto e não depende de I/O: máquina de estados,
-recorrência de agendamento, normalização do webhook (incluindo `@lid`), montagem da ficha, DNA do
-tenant e do contato, roteiro e o parser de contatos da Evolution.
-
-Não há script `test` no `package.json` da API — os testes rodam pelo `--test` do Node via `tsx`.
+Os testes de unidade cobrem o domínio sem I/O (máquina de estados, agendamento, webhook, ficha,
+DNA, roteiro, parser da Evolution, config, prazo do `/ready`). Os de integração sobem o app em
+fábrica contra um banco cujo nome contém "test" e conferem isolamento entre tenants rota por rota,
+login e troca de senha, envio, silêncio do cliente e LGPD. `src/teste/ambiente.ts` garante que
+nenhum teste fala com WhatsApp, IA ou o banco de desenvolvimento.
 
 Os dois conjuntos E2E se sobrepõem em parte (ambos têm um `tema.spec.ts`) e rodam contra o banco
 de **desenvolvimento**, em série. Eles fazem login com credenciais de seed escritas no código de

@@ -10,11 +10,13 @@ const corpo = z.object({
   telefone: z.string().min(8),
   texto: z.string().min(1),
   missaoId: z.string().uuid().optional(),
+  // o operador confirmou que quer escrever para quem pediu para não receber (opt-out)
+  confirmarOptOut: z.boolean().optional(),
 })
 
 export async function envioRotas(app: FastifyInstance) {
   app.post('/envio', async (req) => {
-    const { numeroId, telefone, texto, missaoId } = corpo.parse(req.body)
-    return enviarTextoManual(numeroId, telefone, texto, missaoId)
+    const { numeroId, telefone, texto, missaoId, confirmarOptOut } = corpo.parse(req.body)
+    return enviarTextoManual(numeroId, telefone, texto, missaoId, confirmarOptOut)
   })
 }

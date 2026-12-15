@@ -53,10 +53,10 @@ export function VozEstilo() {
     <div className="mx-auto max-w-2xl">
       <Card className="p-5">
         <div className="mb-4 flex items-center gap-2.5">
-          <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-indigo-500/15 text-indigo-300"><Bot className="h-4 w-4" /></div>
+          <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-indigo-500/15 text-indigo-700 dark:text-indigo-300"><Bot className="h-4 w-4" /></div>
           <div>
-            <h3 className="text-sm font-semibold text-content">Voz &amp; estilo <span className="text-[11px] font-normal text-subtle">(padrão da casa)</span></h3>
-            <p className="text-[11px] text-muted">Como a IA <b>fala</b> em todas as missões (o <b>DNA</b> é o que ela <b>sabe</b>). Cada missão pode ter o seu perfil — quando não tem, herda este.</p>
+            <h3 className="text-sm font-semibold text-content">Voz &amp; estilo <span className="text-xs font-normal text-subtle">(padrão da casa)</span></h3>
+            <p className="text-xs text-muted">Como a IA <b>fala</b> em todas as missões (o <b>DNA</b> é o que ela <b>sabe</b>). Cada missão pode ter o seu perfil — quando não tem, herda este.</p>
           </div>
         </div>
 
@@ -76,12 +76,12 @@ export function VozEstilo() {
               />
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {CHIPS_PERSONA.map((c) => (
-                  <button key={c} type="button" onClick={() => inserir(c)} className="rounded-full border border-line px-2.5 py-1 text-[11px] text-muted transition hover:border-indigo-500/40 hover:text-content">+ {c}</button>
+                  <button key={c} type="button" onClick={() => inserir(c)} className="rounded-full border border-line px-2.5 py-1 text-xs text-muted transition hover:border-indigo-500/40 hover:text-content">+ {c}</button>
                 ))}
               </div>
             </div>
             <div className="mt-4 flex items-center justify-between gap-3">
-              <p className="text-[11px] leading-snug text-subtle">O estilo governa o <b>jeito de escrever</b>; a regra anti-invenção de preço continua valendo por cima.</p>
+              <p className="text-xs leading-snug text-subtle">O estilo governa o <b>jeito de escrever</b>; a regra anti-invenção de preço continua valendo por cima.</p>
               <Button onClick={salvar} loading={salvando}>Salvar</Button>
             </div>
           </>

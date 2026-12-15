@@ -69,14 +69,14 @@ export function Biblioteca() {
               <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface2"><IconeMidia mime={m.mimetype} /></div>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-content">{m.nome}</p>
-                <p className="text-[11px] text-subtle">{m.mimetype} · {fmt(m.tamanho)}</p>
+                <p className="text-xs text-subtle">{m.mimetype} · {fmt(m.tamanho)}</p>
               </div>
               <button onClick={() => excluir(m.id)} className="grid h-8 w-8 place-items-center rounded-lg text-subtle hover:bg-surface2 hover:text-rose-500" title="Remover"><Trash2 className="h-4 w-4" /></button>
             </Card>
           ))}
         </div>
       )}
-      <p className="text-[11px] leading-snug text-subtle">A IA decide o momento (quando o lead se interessa; não logo de cara, e não repete a mesma pro mesmo contato). Mídia pesa no anti-bloqueio — use com parcimônia.</p>
+      <p className="text-xs leading-snug text-subtle">A IA decide o momento (quando o lead se interessa; não logo de cara, e não repete a mesma pro mesmo contato). Mídia pesa no anti-bloqueio — use com parcimônia.</p>
     </div>
   )
 }

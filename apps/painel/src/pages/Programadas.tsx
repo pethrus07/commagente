@@ -289,7 +289,7 @@ function NovoModal({ onFechar }: { onFechar: (criou: boolean) => void }) {
             <div>
               <label className="mb-1 block text-xs text-muted">Mensagem fixa (enviada no dia)</label>
               <textarea value={form.mensagemFixa} onChange={(e) => setForm({ ...form, mensagemFixa: e.target.value })} rows={3} className={cn(campo, 'resize-none')} />
-              <p className="mt-1 text-[11px] leading-snug text-muted">Se o cliente responder, cai pra você (a IA fica de fora nesse modo).</p>
+              <p className="mt-1 text-xs leading-snug text-muted">Se o cliente responder, cai pra você (a IA fica de fora nesse modo).</p>
             </div>
           )}
           <div>
@@ -316,11 +316,11 @@ function NovoModal({ onFechar }: { onFechar: (criou: boolean) => void }) {
           <div>
             <label className="mb-1 flex items-center justify-between text-xs text-muted">
               <span>Clientes <span className="text-subtle">— telefone, nome, dia (um por linha)</span></span>
-              <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-300 hover:text-indigo-200"><Upload className="h-3 w-3" /> CSV</button>
+              <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1 text-xs font-medium text-indigo-700 dark:text-indigo-300 hover:text-indigo-200"><Upload className="h-3 w-3" /> CSV</button>
             </label>
             <textarea value={form.contatos} onChange={(e) => setForm({ ...form, contatos: e.target.value })} rows={4} placeholder={'5583999998888, João, 27\n5511988887777, Maria, 05'} className={cn(campo, 'resize-none font-mono text-[13px]')} />
             <input ref={fileRef} type="file" accept=".csv,text/csv,text/plain" onChange={onCSV} className="hidden" />
-            <p className="mt-1 text-[11px] leading-snug text-muted">🚀 Cada cliente vira um agendamento. Na recorrência mensal, o "dia" da linha manda; sem ele, usa o dia padrão.</p>
+            <p className="mt-1 text-xs leading-snug text-muted">🚀 Cada cliente vira um agendamento. Na recorrência mensal, o "dia" da linha manda; sem ele, usa o dia padrão.</p>
           </div>
         </div>
         <div className="mt-5 flex justify-end gap-2">
@@ -435,8 +435,8 @@ export function Programadas() {
                   <tr key={a.id} className="border-b border-line last:border-0 hover:bg-surface2">
                     <td className="px-4 py-3">
                       <span className="font-medium text-content">{a.contato.nome ?? `+${a.contato.telefone}`}</span>
-                      {a.rotulo && <span className="ml-2 rounded bg-surface2 px-1.5 text-[10px] text-muted">{a.rotulo}</span>}
-                      {a.contato.optOut && <span className="ml-2 rounded bg-rose-500/15 px-1.5 text-[10px] font-medium text-rose-300">opt-out</span>}
+                      {a.rotulo && <span className="ml-2 rounded bg-surface2 px-1.5 text-[11px] text-muted">{a.rotulo}</span>}
+                      {a.contato.optOut && <span className="ml-2 rounded bg-rose-500/15 px-1.5 text-[11px] font-medium text-rose-700 dark:text-rose-300">opt-out</span>}
                     </td>
                     <td className="px-4 py-3 text-content">
                       {quandoLabel(a)}
@@ -444,16 +444,16 @@ export function Programadas() {
                     <td className="px-4 py-3">
                       <span className="rounded-md bg-surface2 px-2 py-0.5 text-xs text-content">{a.entrega === 'ia' ? `🤖 ${TIPO_INFO[a.tipo as keyof typeof TIPO_INFO]?.label ?? a.tipo}` : '✉️ Msg fixa'}</span>
                       {(a.midiaIds?.length ?? 0) > 0 && (
-                        <span className="ml-1.5 inline-flex items-center gap-0.5 rounded-md bg-emerald-500/12 px-1.5 py-0.5 text-[11px] text-emerald-200" title="Anexo no disparo"><Paperclip className="h-3 w-3" />{a.midiaIds!.length}</span>
+                        <span className="ml-1.5 inline-flex items-center gap-0.5 rounded-md bg-emerald-500/12 px-1.5 py-0.5 text-xs text-emerald-200" title="Anexo no disparo"><Paperclip className="h-3 w-3" />{a.midiaIds!.length}</span>
                       )}
                     </td>
                     <td className="px-4 py-3">
                       {!a.ativo ? (
-                        <span className="rounded-full bg-surface2 px-2 py-0.5 text-[11px] text-muted">pausado</span>
+                        <span className="rounded-full bg-surface2 px-2 py-0.5 text-xs text-muted">pausado</span>
                       ) : puladoAgora ? (
-                        <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] text-amber-300">pulado este ciclo</span>
+                        <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs text-amber-700 dark:text-amber-300">pulado este ciclo</span>
                       ) : (
-                        <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] text-emerald-300">ativo</span>
+                        <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs text-emerald-700 dark:text-emerald-300">ativo</span>
                       )}
                     </td>
                     <td className="px-4 py-3">

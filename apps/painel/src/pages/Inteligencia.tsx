@@ -51,7 +51,7 @@ export function Inteligencia() {
     <div className="mx-auto flex h-full max-w-3xl flex-col">
       {msgs.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-5 py-10 text-center">
-          <div className="grid h-14 w-14 place-items-center rounded-2xl bg-indigo-500/15 text-indigo-300"><Brain className="h-7 w-7" /></div>
+          <div className="grid h-14 w-14 place-items-center rounded-2xl bg-indigo-500/15 text-indigo-700 dark:text-indigo-300"><Brain className="h-7 w-7" /></div>
           <div>
             <h2 className="text-lg font-semibold text-content">Pergunte qualquer coisa sobre a conta</h2>
             <p className="mx-auto mt-1 max-w-md text-sm text-muted">A IA olha os dados reais do sistema — missões, campanhas, contatos, desfechos — e responde. Ela não inventa número: se o dado ainda não existe, ela diz.</p>
@@ -67,7 +67,7 @@ export function Inteligencia() {
           {msgs.map((m, i) => (
             <div key={i} className={cn('flex', m.autor === 'voce' ? 'justify-end' : 'justify-start')}>
               <div className={cn('max-w-[85%] rounded-2xl px-4 py-2.5 text-sm', m.autor === 'voce' ? 'bg-indigo-500 text-white' : 'border border-line bg-surface text-content')}>
-                {m.autor === 'ia' && <div className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-indigo-300"><Sparkles className="h-3 w-3" /> Inteligência</div>}
+                {m.autor === 'ia' && <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-indigo-700 dark:text-indigo-300"><Sparkles className="h-3 w-3" /> Inteligência</div>}
                 <p className="whitespace-pre-wrap leading-relaxed">{m.texto}</p>
               </div>
             </div>

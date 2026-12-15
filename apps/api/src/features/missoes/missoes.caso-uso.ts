@@ -4,6 +4,7 @@ import { db } from '../../core/db.js'
 import { ErroHttp } from '../../core/erros.js'
 import { conferirDono, contexto, tenantAtual } from '../../core/contexto.js'
 import { processarTurno } from '../conversa/conversa.caso-uso.js'
+import { conferirMidiasDoTenant } from '../midia/midia.caso-uso.js'
 import { classificarSaude } from '../numeros/numeros.dominio.js'
 import { numerosRepo } from '../numeros/numeros.repo.js'
 import { resolverContatosDaTag } from '../tags/tags.caso-uso.js'
@@ -42,6 +43,7 @@ export async function criarMissaoEmLote(
   if (!numero || numero.tenantId !== tenantId) {
     throw new ErroHttp(404, 'Número não encontrado')
   }
+  await conferirMidiasDoTenant(tenantId, input.midiaIds)
 
   // audiência = contatos avulsos + (se veio tagId) todos os contatos da tag; dedup por telefone
   const daTag = input.tagId ? await resolverContatosDaTag(input.tagId) : []
@@ -196,6 +198,7 @@ export async function editarMissao(
   if (!missao) throw new ErroHttp(404, 'Missão não encontrada')
   await conferirDono(missao.tenantId)
 
+  await conferirMidiasDoTenant(missao.tenantId, patch.midiaIds)
   const dados: Prisma.MissaoUpdateInput = {}
   if (patch.tipo !== undefined) dados.tipo = patch.tipo
   if (patch.modo !== undefined) dados.modo = patch.modo

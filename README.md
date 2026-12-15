@@ -56,9 +56,17 @@ To connect a real WhatsApp number, bring up the whole compose (`docker compose -
 ## Tests
 
 ```bash
-cd apps/api && npm test        # domain unit tests (node:test via tsx), 61 cases
-cd e2e && npm test             # Playwright end to end; needs API and panel running
+# API: unit (88) + integration (51) against a database whose name contains "test"
+export DATABASE_URL_TESTE="postgresql://user:password@localhost:5432/commagente_test?schema=public"
+cd apps/api && npm run test:preparar && npm run typecheck && npm test
+# Panel: lint, types and build; E2E (Playwright) with API and panel running
+cd apps/painel && npm run lint && npm run build && npm run test:e2e
+cd e2e && npm test             # system end to end Playwright
 ```
+
+Tests never talk to WhatsApp, AI or production: everything goes through stubs (`apps/api/src/teste/ambiente.ts`). CI (`.github/workflows/ci.yml`) runs API types, tests and build against a throwaway Postgres, and panel lint, types and build.
+
+Production build: `cd apps/api && npm run build && node dist/server.js` (check `/health` and `/ready`). Backup and restore: `infra/scripts/backup.sh` and `infra/scripts/restaurar.sh`, explained in [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Folders
 
@@ -77,8 +85,8 @@ Start with [docs/ARQUITETURA.md](docs/ARQUITETURA.md) (Portuguese): repository m
 ## Decisions and known limits
 
 - Unofficial WhatsApp (Baileys) means some incoming messages can stay as "waiting for this message" and never reach the API. The plan to move to the official Cloud API is in [docs/escada-api-oficial.md](docs/escada-api-oficial.md).
-- Production still starts the API with `tsx src/server.ts`. The branch `revisao-2026-11` fixes the ESM imports so `npm run build` and `node dist/server.js` work; it is not deployed yet.
-- There is no commercial layer yet (plans, quotas per tenant, billing, cost ceiling per tenant, hard delete for LGPD).
+- Production still starts the API with `tsx src/server.ts`. The build (`npm run build` + `node dist/server.js`) works from a clean clone but is not deployed yet.
+- There is no commercial layer yet (plans, quotas per tenant, billing). For LGPD, a contact's data can already be exported and deleted, and message retention can be turned on (`RETENCAO_MENSAGENS_DIAS`).
 - Embedding similarity runs in memory (no pgvector); fine for the current knowledge size.
 - Code, docs and commits are in Portuguese.
 

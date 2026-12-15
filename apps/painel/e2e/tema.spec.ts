@@ -7,7 +7,7 @@ import { login, navegar } from './helpers'
 test('tema claro: dashboard, DNA e campanhas', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'checagem de tema no desktop')
   await login(page)
-  await page.getByRole('button', { name: /Tema claro/ }).click()
+  await page.getByRole('button', { name: /tema claro/i }).click()
   await expect(page.getByText('Missões ativas')).toBeVisible() // espera o conteúdo assentar
   await page.screenshot({ path: 'e2e/__screens__/light/dashboard.png', fullPage: true })
   await navegar(page, 'DNA')

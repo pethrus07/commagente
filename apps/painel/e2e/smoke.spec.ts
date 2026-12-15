@@ -5,7 +5,7 @@ import { login, navegar, slug } from './helpers'
 
 // Todas as abas do painel (rótulo na sidebar → título no header).
 const PAGINAS: { label: string; titulo: string | RegExp }[] = [
-  { label: 'Dashboard', titulo: 'Dashboard' },
+  { label: 'Início', titulo: 'Início' },
   { label: 'Inteligência', titulo: 'Inteligência' },
   { label: 'Missões', titulo: 'Missões' },
   { label: 'Campanhas', titulo: 'Campanhas' },
@@ -14,9 +14,9 @@ const PAGINAS: { label: string; titulo: string | RegExp }[] = [
   { label: 'Contatos', titulo: 'Contatos' },
   { label: 'Tags', titulo: 'Tags' },
   { label: 'DNA', titulo: 'DNA' },
-  { label: 'Voz & estilo', titulo: 'Voz & estilo' },
+  { label: 'Voz e estilo', titulo: 'Voz e estilo' },
   { label: 'Biblioteca', titulo: 'Biblioteca' },
-  { label: 'Números', titulo: 'Números' },
+  { label: 'WhatsApp', titulo: 'WhatsApp' },
 ]
 
 test('percorre todas as páginas, valida o header e tira screenshot', async ({ page }, info) => {

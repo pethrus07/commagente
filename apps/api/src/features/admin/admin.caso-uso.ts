@@ -3,6 +3,8 @@ import { custoBrl, TETO_CUSTO_BRL } from '../../core/custo.js'
 import { db } from '../../core/db.js'
 import { ErroHttp } from '../../core/erros.js'
 import { senha as senhaUtil } from '../../core/senha.js'
+import { redefinirSenha } from '../auth/auth.caso-uso.js'
+import { gerarSenhaTemporaria } from '../auth/senha.dominio.js'
 
 export async function listarTenants() {
   const inicioHoje = new Date()
@@ -50,24 +52,38 @@ export async function listarTenants() {
   })
 }
 
-// cria um tenant (cliente) + o usuário admin dele
-export async function criarTenant(input: {
-  nome: string
-  adminEmail: string
-  adminSenha: string
-}) {
+// Cria um tenant (cliente) + o usuário admin dele. A senha NÃO é escolhida por quem cria:
+// nasce aleatória, é mostrada uma vez e o dono é obrigado a trocar no primeiro acesso.
+// (Antes o super-admin digitava a senha e o costume era "<NomeDoTenant>@2026".)
+export async function criarTenant(input: { nome: string; adminEmail: string }) {
   const email = input.adminEmail.toLowerCase()
   const jaExiste = await db.usuario.findUnique({ where: { email } })
   if (jaExiste) throw new ErroHttp(409, 'Já existe um usuário com esse e-mail')
 
-  const tenant = await db.tenant.create({ data: { nome: input.nome } })
-  await db.usuario.create({
-    data: {
-      tenantId: tenant.id,
-      email,
-      senhaHash: await senhaUtil.hash(input.adminSenha),
-      papel: 'admin_tenant',
-    },
+  const senhaTemporaria = gerarSenhaTemporaria()
+  const senhaHash = await senhaUtil.hash(senhaTemporaria)
+  const tenant = await db.tenant.create({
+    data: { nome: input.nome, usuarios: { create: { email, senhaHash, papel: 'admin_tenant', precisaTrocarSenha: true } } },
   })
-  return { id: tenant.id, nome: tenant.nome, adminEmail: email }
+  return { id: tenant.id, nome: tenant.nome, adminEmail: email, senhaTemporaria }
+}
+
+export async function listarUsuariosDoTenant(tenantId: string) {
+  return db.usuario.findMany({
+    where: { tenantId },
+    orderBy: { criadoEm: 'asc' },
+    select: { id: true, email: true, papel: true, precisaTrocarSenha: true, senhaTrocadaEm: true, criadoEm: true },
+  })
+}
+
+// Redefine a senha de um usuário do tenant (quem esqueceu a senha pede ao suporte).
+// Sem e-mail informado, vale para o admin do tenant quando há um só.
+export async function redefinirSenhaDoTenant(tenantId: string, email?: string) {
+  const usuarios = await db.usuario.findMany({
+    where: { tenantId, ...(email ? { email: email.toLowerCase() } : { papel: 'admin_tenant' }) },
+    select: { id: true },
+  })
+  if (usuarios.length === 0) throw new ErroHttp(404, 'Usuário não encontrado neste cliente.')
+  if (usuarios.length > 1) throw new ErroHttp(400, 'Este cliente tem mais de um administrador. Informe o e-mail.')
+  return redefinirSenha(usuarios[0].id)
 }

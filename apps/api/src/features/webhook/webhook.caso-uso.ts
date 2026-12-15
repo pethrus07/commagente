@@ -8,10 +8,10 @@ import { db } from '../../core/db.js'
 import { whatsapp } from '../../core/evolution/index.js'
 import { transcritor } from '../../core/transcricao/index.js'
 import { agendarTurno } from '../conversa/conversa.caso-uso.js'
+import { escalarPorFalha } from '../conversa/escalada.js'
 import { filaRepo } from '../fila/fila.repo.js'
-import { podeTransicionar } from '../missoes/missao.dominio.js'
 import { missoesRepo } from '../missoes/missoes.repo.js'
-import type { AudioRecebido } from './webhook.dominio.js'
+import type { AudioRecebido, EventoWa } from './webhook.dominio.js'
 import { ehPedidoOptOut, mapearStatusEnvio, normalizarEvento } from './webhook.dominio.js'
 import { webhookRepo } from './webhook.repo.js'
 
@@ -23,8 +23,8 @@ const REENTREGA_MS = 60_000 // espera o chip estabilizar antes de reenviar
 const REENTREGAS_MAX = 2 // no máx. 2 reenvios; depois escala (nunca perde o cliente em silêncio)
 const ESTADOS_ENCERRADOS = ['concluida', 'descartada', 'arquivada']
 
-async function tratarFalhaEntrega(providerMsgId: string) {
-  const saida = await webhookRepo.acharSaidaPorProviderMsgId(providerMsgId)
+async function tratarFalhaEntrega(tenantId: string, providerMsgId: string) {
+  const saida = await webhookRepo.acharSaidaPorProviderMsgId(tenantId, providerMsgId)
   const m = saida?.missao
   if (!saida || !m || !m.contato || !saida.conteudo) return
   // respeita pausa/fim: humano assumiu, campanha pausada, missão encerrada ou opt-out → não re-tenta
@@ -49,15 +49,11 @@ async function tratarFalhaEntrega(providerMsgId: string) {
     })
   } else {
     // esgotou as reentregas → NÃO some em silêncio: escala pro humano (aparece nos Escalados).
-    const pausa = {
-      iaPausada: true,
-      motivoEscala: 'Falha ao ENTREGAR a resposta ao cliente (chip/instabilidade) — verifique o número e responda manualmente',
-    }
-    if (podeTransicionar(m.estado, 'escalada')) await missoesRepo.atualizarEstado(m.id, 'escalada', pausa)
-    else await missoesRepo.atualizar(m.id, pausa)
-    await db.evento.create({
-      data: { tenantId: saida.tenantId, missaoId: m.id, tipo: 'entrega_falhou', dados: {} },
-    })
+    await escalarPorFalha(
+      m.id,
+      'entrega_falhou',
+      'Falha ao ENTREGAR a resposta ao cliente (chip/instabilidade) — verifique o número e responda manualmente',
+    )
   }
 }
 
@@ -83,8 +79,43 @@ async function transcreverAudio(
   }
 }
 
+// FILA POR CONVERSA (processo único): dois eventos do mesmo contato na mesma instância nunca rodam
+// ao mesmo tempo. Sem isto, a REENTREGA do mesmo webhook em sequência passava as duas pela
+// checagem de idempotência antes de qualquer uma gravar, e abria DUAS missões para o contato.
+const filaPorConversa = new Map<string, Promise<unknown>>()
+function emSerie<T>(chave: string, tarefa: () => Promise<T>): Promise<T> {
+  const anterior = filaPorConversa.get(chave) ?? Promise.resolve()
+  const atual = anterior.catch(() => {}).then(tarefa)
+  filaPorConversa.set(chave, atual)
+  void atual.catch(() => {}).finally(() => {
+    if (filaPorConversa.get(chave) === atual) filaPorConversa.delete(chave)
+  })
+  return atual
+}
+
+// NOVAS TENTATIVAS: a rota já respondeu 200 para a ponte (senão ela reentrega em laço), então um
+// erro aqui (banco fora por segundos, por exemplo) significava perder a mensagem do cliente.
+// Tenta de novo com espera crescente; a idempotência por providerMsgId impede gravar duas vezes.
+export const temposWebhook = { esperas: [2_000, 10_000, 30_000] }
+
 export async function processarWebhook(payload: unknown) {
   const evento = normalizarEvento((payload ?? {}) as Record<string, unknown>)
+  if (evento.tipo === 'ignorado') return
+  const chave = evento.tipo === 'mensagem' ? `${evento.instancia}|${evento.telefone}` : `${evento.instancia}|status`
+  let ultimoErro: unknown
+  for (let tentativa = 0; tentativa <= temposWebhook.esperas.length; tentativa++) {
+    if (tentativa > 0) await new Promise((r) => setTimeout(r, temposWebhook.esperas[tentativa - 1]))
+    try {
+      return await emSerie(chave, () => tratarEvento(evento))
+    } catch (e) {
+      ultimoErro = e
+      console.error(`[webhook] tentativa ${tentativa + 1} falhou:`, (e as Error)?.message)
+    }
+  }
+  throw ultimoErro
+}
+
+async function tratarEvento(evento: Exclude<EventoWa, { tipo: 'ignorado' }>) {
 
   if (evento.tipo === 'mensagem') {
     const numero = await webhookRepo.acharNumeroPorInstancia(evento.instancia)
@@ -185,6 +216,10 @@ export async function processarWebhook(payload: unknown) {
           conteudo: '🎤 (áudio recebido — não foi possível transcrever)',
           providerMsgId: evento.providerMsgId,
         })
+        // o cliente falou e a IA não vai responder: alguém precisa ouvir o áudio
+        if (missao && !missao.iaPausada) {
+          await escalarPorFalha(missao.id, 'audio_nao_transcrito', 'O cliente mandou um áudio que não consegui transcrever. Ouça no WhatsApp e responda.')
+        }
         return
       }
       conteudo = texto
@@ -232,9 +267,12 @@ export async function processarWebhook(payload: unknown) {
     // exige providerMsgId não-vazio: um '' faria updateMany casar TODAS as saídas sem id
     // (inclusive de outros tenants) — corrompendo status em massa.
     if (status && evento.providerMsgId) {
-      await webhookRepo.atualizarStatusSaida(evento.providerMsgId, status)
+      // o status só vale para mensagens do tenant DONO da instância que mandou o evento
+      const numero = await webhookRepo.acharNumeroPorInstancia(evento.instancia)
+      if (!numero) return
+      await webhookRepo.atualizarStatusSaida(numero.tenantId, evento.providerMsgId, status)
       // entrega FALHOU (aceita mas não entregue) → reenvia/escala em vez de perder o cliente
-      if (status === 'erro') await tratarFalhaEntrega(evento.providerMsgId)
+      if (status === 'erro') await tratarFalhaEntrega(numero.tenantId, evento.providerMsgId)
     }
   }
 }

@@ -56,9 +56,17 @@ Para conectar um número real de WhatsApp, suba o compose inteiro (`docker compo
 ## Testes
 
 ```bash
-cd apps/api && npm test        # testes de unidade do domínio (node:test via tsx), 61 casos
-cd e2e && npm test             # Playwright ponta a ponta; precisa da API e do painel rodando
+# API: unitários (88) + integração (51) contra um banco cujo nome contenha "test"
+export DATABASE_URL_TESTE="postgresql://usuario:senha@localhost:5432/commagente_test?schema=public"
+cd apps/api && npm run test:preparar && npm run typecheck && npm test
+# Painel: lint, tipos e build; E2E (Playwright) com a API e o painel rodando
+cd apps/painel && npm run lint && npm run build && npm run test:e2e
+cd e2e && npm test             # Playwright ponta a ponta do sistema
 ```
+
+Os testes nunca falam com WhatsApp, IA ou produção: tudo passa pelos dublês (`apps/api/src/teste/ambiente.ts`). O CI (`.github/workflows/ci.yml`) roda tipos, testes e build da API com um Postgres descartável, e lint, tipos e build do painel.
+
+Build de produção: `cd apps/api && npm run build && node dist/server.js` (confira `/health` e `/ready`). Backup e restauração: `infra/scripts/backup.sh` e `infra/scripts/restaurar.sh`, explicados em [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Pastas
 
@@ -77,8 +85,8 @@ Comece por [docs/ARQUITETURA.md](docs/ARQUITETURA.md): mapa do repositório, o c
 ## Decisões e limites conhecidos
 
 - WhatsApp não-oficial (Baileys): algumas mensagens recebidas ficam em "aguardando esta mensagem" e nunca chegam na API. O plano para a Cloud API oficial está em [docs/escada-api-oficial.md](docs/escada-api-oficial.md).
-- A produção ainda sobe a API com `tsx src/server.ts`. O branch `revisao-2026-11` corrige os imports ESM para `npm run build` e `node dist/server.js` funcionarem; ainda não foi para produção.
-- Ainda não existe camada comercial (planos, cota por tenant, cobrança, teto de custo por tenant, exclusão definitiva para a LGPD).
+- A produção ainda sobe a API com `tsx src/server.ts`. O build (`npm run build` + `node dist/server.js`) funciona a partir de um clone limpo, mas ainda não foi para produção.
+- Ainda não existe camada comercial (planos, cota por tenant, cobrança). Para a LGPD já dá para exportar e apagar os dados de um contato e ligar a retenção de mensagens (`RETENCAO_MENSAGENS_DIAS`).
 - A similaridade dos embeddings roda em memória (sem pgvector); serve para o tamanho atual da base.
 - Código, docs e commits em português.
 

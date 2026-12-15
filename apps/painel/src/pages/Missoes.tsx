@@ -15,14 +15,18 @@ import {
   Dot,
   ESTADO_INFO,
   EmptyState,
-  Spinner,
+  Aviso,
+  Carregando,
+  ErroAoCarregar,
   cn,
   tempoRelativo,
 } from '../lib/ui'
 
 export function Missoes({ onAbrir }: { onAbrir: (id: string) => void }) {
   const [missoes, setMissoes] = useState<Missao[] | null>(null)
-  const [vista, setVista] = useState<'board' | 'lista'>('board')
+  // no celular abre em lista (o quadro em colunas não cabe em 360 px); no computador, o quadro
+  const [vista, setVista] = useState<'board' | 'lista'>(() => (window.matchMedia('(max-width: 767px)').matches ? 'lista' : 'board'))
+  const [erro, setErro] = useState<string | null>(null)
   const [filtro, setFiltro] = useState<EstadoMissao | 'todas'>('todas')
   const [modal, setModal] = useState(false)
   const [arrastando, setArrastando] = useState<Missao | null>(null)
@@ -31,8 +35,9 @@ export function Missoes({ onAbrir }: { onAbrir: (id: string) => void }) {
   const carregar = async () => {
     try {
       setMissoes(await api.missoes.listar())
+      setErro(null)
     } catch (e) {
-      toast((e as Error).message, 'erro')
+      setErro((e as Error).message) // atualização de fundo que falha não vira aviso a cada 6 s
     }
   }
   useEffect(() => {
@@ -48,7 +53,7 @@ export function Missoes({ onAbrir }: { onAbrir: (id: string) => void }) {
     setIniciandoLote(true)
     try {
       const r = await api.missoes.iniciarLote(ids)
-      toast(`Disparo — ${descreverDisparo(r)}.`, 'ok')
+      toast(`Envio: ${descreverDisparo(r)}.`, 'ok')
       await carregar()
     } catch (e) {
       toast((e as Error).message, 'erro')
@@ -69,8 +74,8 @@ export function Missoes({ onAbrir }: { onAbrir: (id: string) => void }) {
     if (!podeTransicionarManual(m.estado, estado)) {
       toast(
         m.estado === 'configurada' && estado === 'na_fila'
-          ? 'Pra ativar, use o botão "Iniciar" — ele que envia a mensagem de abertura.'
-          : `Esse status é controlado pelo sistema — não dá pra mover na mão.`,
+          ? 'Para começar, use o botão "Iniciar": é ele que envia a primeira mensagem.'
+          : 'Essa situação é o sistema que muda. Não dá para mover na mão.',
         'erro',
       )
       return
@@ -90,12 +95,12 @@ export function Missoes({ onAbrir }: { onAbrir: (id: string) => void }) {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="mb-5 flex items-center justify-between gap-3">
-        <div className="inline-flex rounded-xl bg-surface2 p-1 ring-1 ring-inset ring-line">
-          <VistaBtn ativo={vista === 'board'} onClick={() => setVista('board')} icon={<LayoutGrid className="h-4 w-4" />} label="Board" />
-          <VistaBtn ativo={vista === 'lista'} onClick={() => setVista('lista')} icon={<List className="h-4 w-4" />} label="Lista" />
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex rounded-xl bg-surface2 p-1 ring-1 ring-inset ring-line" role="group" aria-label="Como ver as missões">
+          <VistaBtn ativo={vista === 'lista'} onClick={() => setVista('lista')} icon={<List className="h-4 w-4" aria-hidden />} label="Lista" />
+          <VistaBtn ativo={vista === 'board'} onClick={() => setVista('board')} icon={<LayoutGrid className="h-4 w-4" aria-hidden />} label="Quadro" />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {configuradas.length > 0 && (
             <Button variant="ghost" onClick={iniciarConfiguradas} loading={iniciandoLote}>
               <Send className="h-4 w-4" /> Iniciar {configuradas.length} configurada{configuradas.length === 1 ? '' : 's'}
@@ -105,10 +110,13 @@ export function Missoes({ onAbrir }: { onAbrir: (id: string) => void }) {
         </div>
       </div>
 
-      {missoes === null ? (
-        <div className="grid flex-1 place-items-center"><Spinner className="h-6 w-6" /></div>
+      {erro && missoes !== null && <Aviso tom="alerta" className="mb-4">Não consegui atualizar agora. A lista pode estar atrasada.</Aviso>}
+      {missoes === null && erro ? (
+        <ErroAoCarregar mensagem={erro} onTentar={carregar} />
+      ) : missoes === null ? (
+        <Carregando texto="Carregando as missões…" />
       ) : missoes.length === 0 ? (
-        <EmptyState icon={<Target className="h-6 w-6" />} titulo="Nenhuma missão ainda" texto="Crie uma missão (para 1 ou vários contatos) e solte a IA pra conduzir a conversa." acao={<Button onClick={() => setModal(true)}><Plus className="h-4 w-4" /> Nova missão</Button>} />
+        <EmptyState icon={<Target className="h-6 w-6" />} titulo="Nenhuma missão ainda" texto="Uma missão é um objetivo que a IA persegue numa conversa: vender, cobrar, tirar dúvida. Crie a primeira para 1 ou vários contatos." acao={<Button onClick={() => setModal(true)}><Plus className="h-4 w-4" /> Nova missão</Button>} />
       ) : vista === 'board' ? (
         <div className="flex flex-1 gap-3 overflow-x-auto pb-2">
           {COLUNAS.map((estado) => {
@@ -132,7 +140,7 @@ export function Missoes({ onAbrir }: { onAbrir: (id: string) => void }) {
                 <div className="mb-2 flex items-center gap-2 px-2 py-1">
                   <Dot className={info.dot} />
                   <span className="text-sm font-medium text-content">{info.label}</span>
-                  <span className="ml-auto rounded-full bg-surface2 px-1.5 text-[11px] tabular-nums text-muted">{cards.length}</span>
+                  <span className="ml-auto rounded-full bg-surface2 px-1.5 text-xs tabular-nums text-muted">{cards.length}</span>
                 </div>
                 <div className="flex flex-1 flex-col gap-2 overflow-y-auto">
                   {cards.map((m) => (
@@ -142,21 +150,24 @@ export function Missoes({ onAbrir }: { onAbrir: (id: string) => void }) {
                       onDragStart={() => setArrastando(m)}
                       onDragEnd={() => setArrastando(null)}
                       onClick={() => onAbrir(m.id)}
-                      className="group cursor-pointer rounded-xl border border-line bg-surface2 p-3 transition hover:border-line-strong hover:bg-surface2 active:cursor-grabbing"
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onAbrir(m.id))}
+                      className="group cursor-pointer rounded-xl border border-line bg-surface p-3 transition hover:border-line-strong active:cursor-grabbing"
                     >
-                      <span className="mb-1 inline-block text-[10px] font-semibold uppercase tracking-wide text-indigo-300/80">
+                      <span className="mb-1 inline-block text-[11px] font-semibold uppercase tracking-wide text-indigo-700 dark:text-indigo-300">
                         {TIPO_INFO[m.tipo]?.emoji} {TIPO_INFO[m.tipo]?.label ?? m.tipo}
                       </span>
                       <p className="line-clamp-2 text-sm font-medium text-content">{m.objetivo}</p>
                       <p className="mt-1.5 flex items-center gap-1 truncate text-xs text-muted">
                         {m.contato?.nome ?? `+${m.contato?.telefone ?? '—'}`}
-                        {m.iaPausada && <span className="ml-1 rounded bg-amber-500/20 px-1 text-[10px] text-amber-300">humano</span>}
+                        {m.iaPausada && <span className="ml-1 rounded bg-amber-500/20 px-1 text-xs text-amber-800 dark:text-amber-200">com você</span>}
                       </p>
-                      <p className="mt-1 text-[11px] text-subtle">{tempoRelativo(m.criadoEm)}</p>
+                      <p className="mt-1 text-xs text-subtle">{tempoRelativo(m.criadoEm)}</p>
                     </div>
                   ))}
                   {cards.length === 0 && (
-                    <p className="px-2 py-6 text-center text-xs text-subtle">—</p>
+                    <p className="px-2 py-6 text-center text-xs text-subtle" aria-hidden>—</p>
                   )}
                 </div>
               </div>
@@ -180,19 +191,26 @@ export function Missoes({ onAbrir }: { onAbrir: (id: string) => void }) {
                 <button
                   key={m.id}
                   onClick={() => onAbrir(m.id)}
-                  className="group flex w-full items-center gap-4 rounded-2xl border border-line bg-surface2 p-4 text-left transition hover:border-line-strong hover:bg-surface2"
+                  className="group flex w-full items-center gap-3 rounded-2xl border border-line bg-surface p-4 text-left transition hover:border-line-strong sm:gap-4"
                 >
-                  <div className={cn('grid h-10 w-10 shrink-0 place-items-center rounded-xl', info.badge)}>
+                  <div className={cn('hidden h-10 w-10 shrink-0 place-items-center rounded-xl sm:grid', info.badge)} aria-hidden>
                     <Target className="h-5 w-5" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-content">{m.objetivo}</p>
-                    <p className="truncate text-xs text-muted">
-                      {m.contato?.nome ? `${m.contato.nome} · ` : ''}+{m.contato?.telefone ?? '—'} · {tempoRelativo(m.criadoEm)}
+                    {/* no celular: quem é primeiro, o objetivo em até 2 linhas e a situação embaixo */}
+                    <p className="truncate text-sm font-medium text-content">{m.contato?.nome ?? `+${m.contato?.telefone ?? ''}`}</p>
+                    <p className="line-clamp-2 text-sm text-muted sm:truncate">{m.objetivo}</p>
+                    <p className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted">
+                      <Badge className={cn(info.badge, 'sm:hidden')}><Dot className={info.dot} /> {info.label}</Badge>
+                      {m.iaPausada && <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-amber-800 dark:text-amber-200">com você</span>}
+                      <span>{tempoRelativo(m.criadoEm)}</span>
                     </p>
                   </div>
-                  <Badge className={info.badge}><Dot className={info.dot} /> {info.label}</Badge>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-subtle group-hover:text-content" />
+                  {/* o `hidden` vai no invólucro: no próprio Badge o `inline-flex` dele vence e o selo aparecia duas vezes no celular */}
+                  <span className="hidden shrink-0 sm:block">
+                    <Badge className={info.badge}><Dot className={info.dot} /> {info.label}</Badge>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-subtle group-hover:text-content" aria-hidden />
                 </button>
               )
             })}
@@ -216,9 +234,10 @@ function VistaBtn({ ativo, onClick, icon, label }: { ativo: boolean; onClick: ()
   return (
     <button
       onClick={onClick}
+      aria-pressed={ativo}
       className={cn(
         'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition',
-        ativo ? 'bg-surface2 text-content' : 'text-muted hover:text-content',
+        ativo ? 'bg-surface text-content shadow ring-1 ring-inset ring-line-strong' : 'text-muted hover:text-content',
       )}
     >
       {icon}
@@ -231,14 +250,15 @@ function Chip({ ativo, onClick, label, n, dot }: { ativo: boolean; onClick: () =
   return (
     <button
       onClick={onClick}
+      aria-pressed={ativo}
       className={cn(
         'inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium transition',
-        ativo ? 'bg-surface2 text-content ring-1 ring-inset ring-line' : 'text-muted hover:bg-surface2 hover:text-content',
+        ativo ? 'bg-accent text-white' : 'bg-surface2 text-muted hover:text-content',
       )}
     >
       {dot && <Dot className={dot} />}
       {label}
-      <span className="rounded-full bg-surface2 px-1.5 text-[10px] tabular-nums text-content">{n}</span>
+      <span className="tabular-nums opacity-80">{n}</span>
     </button>
   )
 }

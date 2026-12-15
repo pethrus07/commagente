@@ -137,7 +137,7 @@ export function AssistenteMissao({ onFechar }: { onFechar: (criou: boolean) => v
         {/* cabeçalho + stepper */}
         <div className="flex items-center justify-between border-b border-line px-6 py-4">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-indigo-300" />
+            <Sparkles className="h-5 w-5 text-indigo-700 dark:text-indigo-300" />
             <h3 className="font-semibold text-content">Assistente de missão</h3>
           </div>
           <button onClick={() => onFechar(false)} className="text-muted hover:text-content"><X className="h-5 w-5" /></button>
@@ -147,7 +147,7 @@ export function AssistenteMissao({ onFechar }: { onFechar: (criou: boolean) => v
             <div key={nome} className="flex items-center gap-2">
               <span
                 className={cn(
-                  'flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold transition',
+                  'flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold transition',
                   i < passo ? 'bg-indigo-500 text-white' : i === passo ? 'bg-indigo-500/20 text-indigo-200 ring-1 ring-indigo-500/50' : 'bg-surface2 text-muted',
                 )}
               >
@@ -197,12 +197,12 @@ export function AssistenteMissao({ onFechar }: { onFechar: (criou: boolean) => v
               <div>
                 <label className="mb-1 block text-xs text-muted">Quando considerar concluída</label>
                 <input value={form.criterioConclusao} onChange={(e) => setForm({ ...form, criterioConclusao: e.target.value })} placeholder="Ex.: reunião agendada" className={campo} />
-                <p className="mt-1 text-[11px] leading-snug text-muted">🎯 Ao acontecer, a IA marca a missão como <b>concluída</b>.</p>
+                <p className="mt-1 text-xs leading-snug text-muted">🎯 Ao acontecer, a IA marca a missão como <b>concluída</b>.</p>
               </div>
               <div>
                 <label className="mb-1 block text-xs text-muted">Informações autorizadas</label>
                 <textarea value={form.informacoes} onChange={(e) => setForm({ ...form, informacoes: e.target.value })} rows={3} placeholder={form.informacoesDica} className={cn(campo, 'resize-none')} />
-                <p className="mt-1 text-[11px] leading-snug text-muted">🛡️ A IA só afirma o que estiver aqui. Fora disso, ela confirma ou escala — nunca inventa.</p>
+                <p className="mt-1 text-xs leading-snug text-muted">🛡️ A IA só afirma o que estiver aqui. Fora disso, ela confirma ou escala — nunca inventa.</p>
               </div>
               {/* Mídias desta missão — a IA envia quando o lead demonstrar interesse (§9 Fase A) */}
               <div>
@@ -215,7 +215,7 @@ export function AssistenteMissao({ onFechar }: { onFechar: (criou: boolean) => v
               <div className="rounded-xl border border-line bg-surface/40 p-3">
                 <div className="mb-2 flex items-center justify-between">
                   <label className="block text-xs font-medium text-muted">Perfil de conversa — como a IA escreve</label>
-                  <span className="rounded-full bg-indigo-500/15 px-2 py-0.5 text-[10px] font-medium text-indigo-200">{estilo.perfil ?? 'Personalizado'}</span>
+                  <span className="rounded-full bg-indigo-500/15 px-2 py-0.5 text-[11px] font-medium text-indigo-200">{estilo.perfil ?? 'Personalizado'}</span>
                 </div>
                 <EstiloControles estilo={estilo} onChange={setEstilo} />
               </div>
@@ -229,7 +229,7 @@ export function AssistenteMissao({ onFechar }: { onFechar: (criou: boolean) => v
                       </button>
                     ))}
                   </div>
-                  <p className="mt-1 text-[11px] leading-snug text-muted">{form.modo === 'auto' ? 'A IA responde e envia sozinha.' : 'A IA rascunha e você aprova antes de enviar.'}</p>
+                  <p className="mt-1 text-xs leading-snug text-muted">{form.modo === 'auto' ? 'A IA responde e envia sozinha.' : 'A IA rascunha e você aprova antes de enviar.'}</p>
                 </div>
                 <div>
                   <label className="mb-1 block text-xs text-muted">Número (chip)</label>
@@ -252,7 +252,7 @@ export function AssistenteMissao({ onFechar }: { onFechar: (criou: boolean) => v
                   </span>
                   <span>
                     <span className="block text-sm font-medium text-content">🛟 Atender quem entrar em contato (24/7)</span>
-                    <span className="mt-0.5 block text-[11px] leading-snug text-muted">Qualquer pessoa que mandar mensagem pra esse número é atendida na hora por essa missão — mesmo sem estar na sua lista. Escolher contatos no próximo passo fica opcional.</span>
+                    <span className="mt-0.5 block text-xs leading-snug text-muted">Qualquer pessoa que mandar mensagem pra esse número é atendida na hora por essa missão — mesmo sem estar na sua lista. Escolher contatos no próximo passo fica opcional.</span>
                   </span>
                 </button>
               )}

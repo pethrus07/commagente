@@ -56,7 +56,7 @@ function Toggle({
     >
       <span className="min-w-0">
         <span className="block text-xs font-medium text-content">{label}</span>
-        {hint && <span className="mt-0.5 block text-[11px] leading-snug text-subtle">{hint}</span>}
+        {hint && <span className="mt-0.5 block text-xs leading-snug text-subtle">{hint}</span>}
       </span>
       <span className={cn('relative h-5 w-9 shrink-0 rounded-full transition', ativo ? 'bg-indigo-500' : 'bg-line')}>
         <span className={cn('absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all', ativo ? 'left-[18px]' : 'left-0.5')} />
@@ -117,7 +117,7 @@ export function EstiloControles({
       </div>
 
       <div className="mt-3 rounded-xl border border-line bg-surface2 p-3">
-        <div className="mb-2 flex items-center gap-1.5 text-[11px] font-medium text-muted"><MessagesSquare className="h-3.5 w-3.5" /> Como fica</div>
+        <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted"><MessagesSquare className="h-3.5 w-3.5" /> Como fica</div>
         <div className="space-y-1.5">
           {bolhasPreview.map((b, i) => (
             <div key={i} className="w-fit max-w-[85%] rounded-2xl rounded-bl-md bg-emerald-500/15 px-3 py-1.5 text-sm text-content">{b}</div>

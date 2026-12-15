@@ -64,7 +64,7 @@ function TagModal({ tag, onFechar }: { tag: TagResumo | null; onFechar: (mudou: 
           <div>
             <label className="mb-1 block text-xs text-muted">Descrição — vira conhecimento pra IA</label>
             <textarea value={form.descricao} onChange={(e) => setForm({ ...form, descricao: e.target.value })} rows={4} placeholder='Ex.: "Este contato fabrica máquinas industriais. Priorize soluções de automação, retrofit e adequação NR12."' className={cn(campo, 'resize-none')} maxLength={2000} />
-            <p className="mt-1 text-[11px] leading-snug text-muted">A IA lê esta descrição em toda conversa com contatos que tenham esta tag — é uma camada de contexto sobre a pessoa (não substitui a identidade/informações da empresa).</p>
+            <p className="mt-1 text-xs leading-snug text-muted">A IA lê esta descrição em toda conversa com contatos que tenham esta tag — é uma camada de contexto sobre a pessoa (não substitui a identidade/informações da empresa).</p>
           </div>
         </div>
         <div className="mt-5 flex justify-end gap-2">
@@ -124,7 +124,7 @@ export function Tags() {
               <p className={cn('mt-2 flex-1 text-sm', t.descricao ? 'text-muted' : 'text-subtle italic')}>
                 {t.descricao || 'Sem descrição — a IA não usa esta tag como contexto ainda.'}
               </p>
-              <p className="mt-3 text-[11px] text-muted tabular-nums">{t.total} contato{t.total === 1 ? '' : 's'}</p>
+              <p className="mt-3 text-xs text-muted tabular-nums">{t.total} contato{t.total === 1 ? '' : 's'}</p>
             </Card>
           ))}
         </div>

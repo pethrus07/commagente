@@ -1,5 +1,8 @@
 // ⚙️/🔌 O worker do motor anti-bloqueio: tira da fila e envia no ritmo humano.
 import { config } from '../../core/config.js'
+import { ponteFalhou, ponteRespondeu } from '../../core/evolution/saude-ponte.js'
+import { bater, declararWorker } from '../../core/saude.js'
+import { escalarPorFalha } from '../conversa/escalada.js'
 import { enviarDocumento, enviarTexto } from '../envio/envio.caso-uso.js'
 import { dentroDaJanela, intervaloEnvioMs, temBudget, tetoDiarioPorEstagio } from './fila.dominio.js'
 import { filaRepo } from './fila.repo.js'
@@ -35,7 +38,7 @@ function agoraData(): string {
   }).format(new Date())
 }
 
-const MAX_TENTATIVAS = 5 // depois disso o item vira dead-letter (status 'erro')
+export const MAX_TENTATIVAS = 5 // depois disso o item vira dead-letter (status 'erro') E escalada com alerta
 
 // CHIP FORA DO AR — anti head-of-line: enquanto o chip está desconectado, o item não pode sair.
 // Em vez de segurar 'pendente' na FRENTE da fila (entupindo os 20 slots do pegarDevidos e starvando
@@ -47,7 +50,7 @@ const ABANDONO_CHIP_OFFLINE_MS = 24 * 60 * 60_000 // 24h fora do ar → item aba
 
 let rodando = false
 
-async function tick() {
+export async function tick() {
   // SINGLE-FLIGHT ESTRITO: nunca roda dois ticks ao mesmo tempo. (O watchdog antigo, que abria um
   // 2º ciclo por cima do 1º após 90s, ERA a causa da duplicação: dois loops pegavam o mesmo item.)
   // Não pode congelar: cada request à Evolution tem timeout de 30s (evolution.client), então um
@@ -81,6 +84,13 @@ async function tick() {
       if (numero.statusConexao !== 'conectado') {
         if (Date.now() - item.criadoEm.getTime() > ABANDONO_CHIP_OFFLINE_MS) {
           await filaRepo.marcar(item.id, 'erro', true) // chip caído há tempo demais → abandonado
+          // …mas não em silêncio: o operador fica sabendo que esta mensagem NÃO saiu
+          await escalarPorFalha(
+            item.missaoId,
+            'envio_abandonado',
+            'A mensagem não saiu: o WhatsApp deste número ficou desconectado por mais de 24 h. Reconecte e responda manualmente.',
+            { filaId: item.id },
+          ).catch((e) => console.error('[fila] escalar abandonado falhou:', e))
         } else {
           await filaRepo.adiar(item.id, new Date(Date.now() + ADIAR_CHIP_OFFLINE_MS))
         }
@@ -134,6 +144,7 @@ async function tick() {
           enviados = r.bolhasEnviadas ?? 1 // bolhas contam cada uma no budget diário (anti-ban preciso)
         }
         await filaRepo.marcar(item.id, 'ok')
+        ponteRespondeu()
         await filaRepo.incrementarEnviados(p.numeroId, enviados)
         // agenda o próximo envio permitido deste número (espaça o gotejamento)
         await filaRepo.marcarProximoEnvio(
@@ -142,17 +153,27 @@ async function tick() {
         )
       } catch (err) {
         console.error('[fila] falha ao enviar item', item.id, err)
+        ponteFalhou(err)
         // retry com backoff exponencial (30s,60s,120s,240s… cap 10min); depois dead-letter
         if (item.tentativas + 1 < MAX_TENTATIVAS) {
           const backoff = Math.min(600_000, 30_000 * 2 ** item.tentativas)
           await filaRepo.reagendar(item.id, new Date(Date.now() + backoff))
         } else {
           await filaRepo.marcar(item.id, 'erro', true) // esgotou as tentativas
+          // Dead-letter NÃO pode ser silêncio: a resposta que o cliente esperava não saiu.
+          // Vira escalada com alerta no painel (e aviso no WhatsApp do operador, se ligado).
+          await escalarPorFalha(
+            item.missaoId,
+            'envio_esgotado',
+            `Não consegui enviar a resposta ao cliente depois de ${MAX_TENTATIVAS} tentativas (WhatsApp fora ou instável). Confira o número e responda manualmente.`,
+            { filaId: item.id, erro: String((err as Error)?.message ?? err).slice(0, 200) },
+          ).catch((e) => console.error('[fila] escalar esgotado falhou:', e))
         }
       }
     }
   } finally {
     rodando = false
+    bater('fila') // só bate quando uma volta TERMINA: volta presa aparece no /ready
   }
 }
 
@@ -161,6 +182,7 @@ export function iniciarWorker(intervaloMs = 3000) {
   // órfãos que surgem em runtime. Não precisa mais de um reaper de boot separado.
   // .catch obrigatório: sem ele, um erro transitório de DB dentro do tick vira
   // unhandled rejection e derruba o processo (Node ≥15). O worker deve ser resiliente.
+  declararWorker('fila', Math.max(120_000, intervaloMs * 20)) // um envio com bolhas leva dezenas de segundos
   setInterval(() => {
     tick().catch((e) => console.error('[fila] tick falhou (ignorado):', e))
   }, intervaloMs)

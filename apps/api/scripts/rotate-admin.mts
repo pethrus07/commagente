@@ -1,7 +1,7 @@
 // One-off: rotaciona a senha do super-admin (e opcionalmente do demo) no banco.
 // Uso: NEW_ADMIN_PW='...' [NEW_DEMO_PW='...'] npx tsx scripts/rotate-admin.mts
-import { db } from '../src/core/db'
-import { senha } from '../src/core/senha'
+import { db } from '../src/core/db.js'
+import { senha } from '../src/core/senha.js'
 
 const adminPw = process.env.NEW_ADMIN_PW
 const demoPw = process.env.NEW_DEMO_PW

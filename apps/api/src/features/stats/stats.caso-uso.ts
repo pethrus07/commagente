@@ -2,6 +2,7 @@
 import { config } from '../../core/config.js'
 import { tenantAtual } from '../../core/contexto.js'
 import { db } from '../../core/db.js'
+import { estadoDaPonte } from '../../core/evolution/saude-ponte.js'
 import { tetoDiarioPorEstagio } from '../fila/fila.dominio.js'
 import { classificarSaude } from '../numeros/numeros.dominio.js'
 import { numerosRepo } from '../numeros/numeros.repo.js'
@@ -12,10 +13,65 @@ import { numerosRepo } from '../numeros/numeros.repo.js'
 // CACHE (perf): o dashboard faz poll a cada 8s e o vigia roda ~3 queries/número sobre as
 // tabelas grandes (missoes/mensagens). Cacheamos por tenant com TTL curto — os alertas
 // mudam devagar, então servir do cache por 1min corta a maior parte da carga.
-const vigiaCache = new Map<string, { at: number; alertas: { tipo: string; mensagem: string }[] }>()
+// `gravidade`: 'critico' = cliente final sem resposta ou nada sai; 'aviso' = merece atenção.
+// `ir` = a tela do painel onde a pessoa resolve (o painel mostra um botão).
+export interface Alerta {
+  tipo: string
+  mensagem: string
+  gravidade: 'critico' | 'aviso'
+  ir?: 'escalados' | 'numeros' | 'missoes'
+}
+const vigiaCache = new Map<string, { at: number; alertas: Alerta[] }>()
 const VIGIA_TTL_MS = 60_000
 
-async function vigia(tenantId: string): Promise<{ tipo: string; mensagem: string }[]> {
+// só para teste: o cache de 1 min esconderia o alerta recém-criado
+export function limparCacheDoVigia() {
+  vigiaCache.clear()
+}
+
+const ESTADOS_ATIVOS = ['na_fila', 'em_conversa', 'escalada'] as const
+
+// CLIENTE FINAL NO SILÊNCIO: conversas ativas em que o cliente falou por último há mais de
+// N minutos e nada está na fila para ele. Vale para IA e para humano (quem assumiu e esqueceu).
+async function clientesSemResposta(tenantId: string) {
+  const seg = config.vigiaTurnos.alertaMin * 60
+  const r = await db.$queryRaw<{ n: bigint; mais_antiga: Date | null }[]>`
+    SELECT COUNT(*)::bigint AS n, MIN(ult.criada_em) AS mais_antiga
+    FROM missoes m
+    JOIN contatos c ON c.id = m.contato_id
+    LEFT JOIN campanhas ca ON ca.id = m.campanha_id
+    JOIN LATERAL (
+      SELECT direcao, criada_em FROM mensagens WHERE missao_id = m.id ORDER BY criada_em DESC LIMIT 1
+    ) ult ON true
+    WHERE m.tenant_id = ${tenantId}::uuid
+      AND m.estado IN ('na_fila', 'em_conversa', 'escalada')
+      AND c.opt_out = false
+      AND COALESCE(ca.pausada, false) = false
+      AND ult.direcao = 'in'
+      AND ult.criada_em < (now() AT TIME ZONE 'UTC') - make_interval(secs => ${seg}::int)
+      AND NOT EXISTS (SELECT 1 FROM fila_envio f WHERE f.missao_id = m.id AND f.status IN ('pendente', 'enviando'))`
+  return { total: Number(r[0]?.n ?? 0), maisAntiga: r[0]?.mais_antiga ?? null }
+}
+
+// Falhas das últimas 24 h em conversas que AINDA esperam um humano (some quando alguém resolve).
+async function conversasComFalha(tenantId: string, tipos: string[]) {
+  const desde = new Date(Date.now() - 24 * 3_600_000)
+  const eventos = await db.evento.findMany({
+    where: {
+      tenantId,
+      tipo: { in: tipos },
+      criadoEm: { gte: desde },
+      missao: { iaPausada: true, estado: { in: [...ESTADOS_ATIVOS] } },
+    },
+    distinct: ['missaoId'],
+    select: { missaoId: true },
+  })
+  return eventos.length
+}
+
+const plural = (n: number, um: string, varios: string) => (n === 1 ? um : varios)
+
+async function vigia(tenantId: string): Promise<Alerta[]> {
   const agora = Date.now()
   const cache = vigiaCache.get(tenantId)
   if (cache && agora - cache.at < VIGIA_TTL_MS) return cache.alertas
@@ -25,7 +81,48 @@ async function vigia(tenantId: string): Promise<{ tipo: string; mensagem: string
     select: { id: true, telefone: true, statusConexao: true, criadoEm: true, budgetDiario: true, enviadosHoje: true, aquecimentoEstagio: true },
   })
   const h24 = new Date(Date.now() - 24 * 3_600_000)
-  const alertas: { tipo: string; mensagem: string }[] = []
+  const alertas: Alerta[] = []
+
+  // ── o que deixa o cliente final sem resposta vem PRIMEIRO ──
+  const [semResposta, naoSairam, iaFalhou] = await Promise.all([
+    clientesSemResposta(tenantId),
+    conversasComFalha(tenantId, ['envio_esgotado', 'envio_abandonado', 'entrega_falhou', 'erro_enfileirar']),
+    conversasComFalha(tenantId, ['erro_ia', 'sem_resposta_ia', 'audio_nao_transcrito']),
+  ])
+  if (semResposta.total > 0) {
+    const min = semResposta.maisAntiga ? Math.floor((Date.now() - semResposta.maisAntiga.getTime()) / 60_000) : 0
+    alertas.push({
+      tipo: 'sem_resposta',
+      gravidade: 'critico',
+      ir: 'missoes',
+      mensagem: `${semResposta.total} ${plural(semResposta.total, 'cliente esperando', 'clientes esperando')} resposta. O mais antigo espera há ${min} min.`,
+    })
+  }
+  if (naoSairam > 0) {
+    alertas.push({
+      tipo: 'falha_envio',
+      gravidade: 'critico',
+      ir: 'escalados',
+      mensagem: `${naoSairam} ${plural(naoSairam, 'resposta não saiu', 'respostas não saíram')} pelo WhatsApp nas últimas 24 h. ${plural(naoSairam, 'A conversa está', 'As conversas estão')} esperando você.`,
+    })
+  }
+  if (iaFalhou > 0) {
+    alertas.push({
+      tipo: 'falha_ia',
+      gravidade: 'critico',
+      ir: 'escalados',
+      mensagem: `A IA não conseguiu responder em ${iaFalhou} ${plural(iaFalhou, 'conversa', 'conversas')} nas últimas 24 h. ${plural(iaFalhou, 'Ela foi passada', 'Elas foram passadas')} para você.`,
+    })
+  }
+  const ponte = estadoDaPonte()
+  if (ponte.fora && numeros.length > 0) {
+    alertas.push({
+      tipo: 'whatsapp_fora',
+      gravidade: 'critico',
+      ir: 'numeros',
+      mensagem: `Sem comunicação com o WhatsApp há ${ponte.haMin} min. As mensagens ficam guardadas e saem quando a conexão voltar.`,
+    })
+  }
   for (const n of numeros) {
     // CHIP CAÍDO (backstop do reconciliador): número que opera (tem missões) mas está
     // desconectado → nada entra nem sai. Alerta forte no dashboard.
@@ -34,6 +131,8 @@ async function vigia(tenantId: string): Promise<{ tipo: string; mensagem: string
       if (temMissoes > 0) {
         alertas.push({
           tipo: 'chip_caido',
+          gravidade: 'critico',
+          ir: 'numeros',
           mensagem: `Número +${n.telefone} DESCONECTADO — reconecte o WhatsApp (Números → QR). Nada entra nem sai enquanto isso.`,
         })
       }
@@ -53,6 +152,8 @@ async function vigia(tenantId: string): Promise<{ tipo: string; mensagem: string
       if (seguradas > 0) {
         alertas.push({
           tipo: 'aquecimento',
+          gravidade: 'aviso',
+          ir: 'numeros',
           mensagem: `Número +${n.telefone}: limite diário do aquecimento atingido (${tetoEfetivo}). ${seguradas} abertura(s) seguradas — saem quando o dia virar, ou suba o estágio em Números.`,
         })
       }
@@ -63,6 +164,8 @@ async function vigia(tenantId: string): Promise<{ tipo: string; mensagem: string
     if (s.status === 'risco') {
       alertas.push({
         tipo: 'saude',
+        gravidade: 'aviso',
+        ir: 'numeros',
         mensagem: `Número +${n.telefone} com taxa de resposta baixa (${Math.round((s.replyRate ?? 0) * 100)}%) — novas iniciações pausadas p/ evitar bloqueio.`,
       })
     }
@@ -79,6 +182,8 @@ async function vigia(tenantId: string): Promise<{ tipo: string; mensagem: string
       if (saidas === 0 && temMissoes > 0) {
         alertas.push({
           tipo: 'silencio',
+          gravidade: 'aviso',
+          ir: 'numeros',
           mensagem: `Número +${n.telefone} conectado, mas sem nenhuma mensagem enviada nas últimas 24h.`,
         })
       }

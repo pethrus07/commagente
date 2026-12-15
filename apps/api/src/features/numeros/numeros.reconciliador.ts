@@ -4,15 +4,18 @@
 // segue tentando enviar. Aqui, a cada N min, consultamos o estado REAL na Evolution e persistimos.
 import { db } from '../../core/db.js'
 import { whatsapp } from '../../core/evolution/index.js'
+import { ponteFalhou, ponteRespondeu } from '../../core/evolution/saude-ponte.js'
+import { bater, declararWorker } from '../../core/saude.js'
 import { numerosRepo } from './numeros.repo.js'
 
-async function reconciliar() {
+export async function reconciliar() {
   const numeros = await db.numeroWhatsapp.findMany({
     select: { id: true, telefone: true, instanciaEvolution: true, statusConexao: true, tenantId: true },
   })
   for (const n of numeros) {
     try {
       const real = await whatsapp.statusConexao(n.instanciaEvolution)
+      ponteRespondeu()
       if (real !== n.statusConexao) {
         await numerosRepo.atualizarStatus(n.id, real)
         if (n.statusConexao === 'conectado' && real !== 'conectado') {
@@ -30,12 +33,15 @@ async function reconciliar() {
       }
     } catch (e) {
       // Evolution fora/instável → NÃO altera o status (evita marcar falso-desconectado)
+      ponteFalhou(e) // o painel mostra "sem comunicação com o WhatsApp"
       console.error('[reconciliador] falha ao checar', n.instanciaEvolution, (e as Error)?.message)
     }
   }
+  bater('reconciliador')
 }
 
 export function iniciarReconciliadorNumeros(intervaloMs = 5 * 60_000) {
+  declararWorker('reconciliador', intervaloMs * 3)
   reconciliar().catch((e) => console.error('[reconciliador] boot falhou (ignorado):', e))
   setInterval(() => {
     reconciliar().catch((e) => console.error('[reconciliador] tick falhou (ignorado):', e))

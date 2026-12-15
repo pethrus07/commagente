@@ -7,12 +7,14 @@ export interface UsuarioSessao {
   papel: Papel
   tenantId: string | null
   aceitouTermos?: boolean // aceite dos termos (LGPD/responsabilidade do número)
+  precisaTrocarSenha?: boolean // entrou com senha temporária: só passa depois de criar a própria
 }
 
 const KEY = 'zap_token'
 const UKEY = 'zap_user'
 const TKEY = 'zap_tenant' // tenant selecionado pelo super-admin (impersonação)
 let aoSair: (() => void) | null = null
+let aoExigirTroca: (() => void) | null = null
 
 export interface TenantSel {
   id: string
@@ -44,6 +46,15 @@ export const auth = {
     localStorage.removeItem(UKEY)
     localStorage.removeItem(TKEY)
     aoSair?.()
+  },
+  // a API recusou por senha temporária: marca na sessão e avisa o App (tela "crie sua senha")
+  exigirTrocaDeSenha: () => {
+    const s = localStorage.getItem(UKEY)
+    if (s) localStorage.setItem(UKEY, JSON.stringify({ ...(JSON.parse(s) as UsuarioSessao), precisaTrocarSenha: true }))
+    aoExigirTroca?.()
+  },
+  onExigirTrocaDeSenha: (cb: () => void) => {
+    aoExigirTroca = cb
   },
   // App registra aqui para reagir a logout / 401
   onSair: (cb: () => void) => {

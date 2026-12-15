@@ -1,4 +1,5 @@
-# zapagente — infra de desenvolvimento
+# Commagente: infra de DESENVOLVIMENTO LOCAL (as senhas padrão daqui só servem na sua máquina;
+# as portas ficam em 127.0.0.1). Para servidor use docker-compose.demo.yml, que não tem senha padrão.
 # Fatia 1 (Fundação): Postgres da aplicação (db).
 # Fatia 2 (Conexão): Evolution API (WhatsApp) + Postgres/Redis próprios dela.
 # api/painel são dockerizados no deploy de produção (VPS).

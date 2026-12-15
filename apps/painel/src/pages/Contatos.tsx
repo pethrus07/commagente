@@ -9,7 +9,7 @@ import { api } from '../lib/api'
 import { CATEGORIAS_DNA_CONTATO, type DnaContato } from '../lib/dna'
 import { toast } from '../lib/toast'
 import type { ContatoResumo, Numero, Tag, TagResumo } from '../lib/types'
-import { Button, Card, EmptyState, Spinner, cn, tempoRelativo } from '../lib/ui'
+import { Button, Card, Carregando, EmptyState, ErroAoCarregar, Spinner, cn, tempoRelativo } from '../lib/ui'
 
 const campo =
   'w-full rounded-xl border border-line bg-surface2 px-4 py-2 text-sm text-content placeholder:text-subtle focus:border-indigo-500/50 focus:outline-none'
@@ -260,10 +260,10 @@ function PerfilContatoModal({ contatoId, nome, onFechar }: { contatoId: string; 
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-sm">
       <Card className="w-full max-w-lg p-6">
         <div className="mb-1 flex items-center justify-between">
-          <h3 className="flex items-center gap-2 font-semibold text-content"><IdCard className="h-5 w-5 text-indigo-300" /> Perfil (DNA) do contato</h3>
+          <h3 className="flex items-center gap-2 font-semibold text-content"><IdCard className="h-5 w-5 text-indigo-700 dark:text-indigo-300" /> Perfil (DNA) do contato</h3>
           <button onClick={onFechar} className="text-subtle hover:text-content"><X className="h-5 w-5" /></button>
         </div>
-        <p className="mb-4 text-[11px] text-muted"><b className="text-content">{nome ?? 'Sem nome'}</b> — o que a IA sabe sobre a pessoa pra personalizar. Preencha só o que ajudar; é personalização, não autoriza inventar preço/fato.</p>
+        <p className="mb-4 text-xs text-muted"><b className="text-content">{nome ?? 'Sem nome'}</b> — o que a IA sabe sobre a pessoa pra personalizar. Preencha só o que ajudar; é personalização, não autoriza inventar preço/fato.</p>
         {dna === null ? (
           <div className="grid place-items-center py-8"><Spinner className="h-5 w-5" /></div>
         ) : (
@@ -302,12 +302,14 @@ export function Contatos() {
   const [filtroTag, setFiltroTag] = useState<string | null>(null)
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [modal, setModal] = useState<'novo' | 'whatsapp' | 'tags' | null>(null)
+  const [maisOpcoes, setMaisOpcoes] = useState(false)
+  const [erroLista, setErroLista] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const carregar = () =>
     Promise.all([api.contatos.listar(), api.tags.listar()])
-      .then(([cs, ts]) => { setContatos(cs); setTags(ts) })
-      .catch((e) => toast((e as Error).message, 'erro'))
+      .then(([cs, ts]) => { setContatos(cs); setTags(ts); setErroLista(null) })
+      .catch((e) => setErroLista((e as Error).message))
   useEffect(() => { carregar() }, [])
 
   const visiveis = useMemo(() => {
@@ -360,7 +362,7 @@ export function Contatos() {
   }
 
   const toggleSel = (id: string) =>
-    setSel((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
+    setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const toggleTodos = () =>
     setSel((s) => (s.size === visiveis.length ? new Set() : new Set(visiveis.map((c) => c.id))))
 
@@ -398,22 +400,30 @@ export function Contatos() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-1 items-center gap-2 rounded-xl border border-line bg-surface2 px-3 py-2 min-w-[220px]">
           <Search className="h-4 w-4 text-muted" />
-          <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nome ou telefone…" className="flex-1 bg-transparent text-sm text-content placeholder:text-subtle focus:outline-none" />
+          <input value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar contato" type="search" placeholder="Buscar por nome ou telefone…" className="flex-1 bg-transparent text-sm text-content placeholder:text-subtle focus:outline-none" />
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => setModal('novo')}><Plus className="h-4 w-4" /> Novo</Button>
-          <Button variant="ghost" onClick={() => setModal('tags')}><TagIcon className="h-4 w-4" /> Tags</Button>
-          <Button variant="ghost" onClick={() => fileRef.current?.click()}><Upload className="h-4 w-4" /> CSV</Button>
-          <Button variant="ghost" onClick={() => setModal('whatsapp')}><Smartphone className="h-4 w-4" /> WhatsApp</Button>
-          <Button variant="ghost" onClick={exportar}><Download className="h-4 w-4" /> Exportar</Button>
-          <input ref={fileRef} type="file" accept=".csv,text/csv,text/plain" onChange={onCSV} className="hidden" />
+          <Button onClick={() => setModal('novo')}><Plus className="h-4 w-4" /> Novo contato</Button>
+          {/* importar, exportar e etiquetas ficam recolhidos: o dia a dia é buscar e adicionar */}
+          <Button variant="ghost" onClick={() => setMaisOpcoes((v) => !v)} aria-expanded={maisOpcoes} aria-controls="contatos-mais-opcoes">
+            Mais opções
+          </Button>
+          <input ref={fileRef} type="file" accept=".csv,text/csv,text/plain" onChange={onCSV} className="hidden" aria-label="Arquivo CSV de contatos" />
         </div>
       </div>
+      {maisOpcoes && (
+        <div id="contatos-mais-opcoes" className="flex flex-wrap gap-2">
+          <Button variant="ghost" onClick={() => setModal('whatsapp')}><Smartphone className="h-4 w-4" /> Trazer do WhatsApp</Button>
+          <Button variant="ghost" onClick={() => fileRef.current?.click()}><Upload className="h-4 w-4" /> Importar planilha (CSV)</Button>
+          <Button variant="ghost" onClick={exportar}><Download className="h-4 w-4" /> Exportar</Button>
+          <Button variant="ghost" onClick={() => setModal('tags')}><TagIcon className="h-4 w-4" /> Gerenciar tags</Button>
+        </div>
+      )}
 
       {/* filtro por tag */}
       {tags.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <button onClick={() => setFiltroTag(null)} className={`rounded-full border px-3 py-1 text-xs font-medium ${filtroTag === null ? 'border-indigo-500/50 bg-indigo-500/15 text-indigo-300' : 'border-line bg-surface2 text-muted hover:text-content'}`}>Todas</button>
+          <button onClick={() => setFiltroTag(null)} className={`rounded-full border px-3 py-1 text-xs font-medium ${filtroTag === null ? 'border-indigo-500/50 bg-indigo-500/15 text-indigo-700 dark:text-indigo-300' : 'border-line bg-surface2 text-muted hover:text-content'}`}>Todas</button>
           {tags.map((t) => (
             <button
               key={t.id}
@@ -434,19 +444,21 @@ export function Contatos() {
           <div className="flex items-center gap-2">
             <span className="text-xs text-muted">Aplicar tag:</span>
             {tags.length === 0 ? (
-              <button onClick={() => setModal('tags')} className="text-xs text-indigo-400 hover:underline">criar tag</button>
+              <button onClick={() => setModal('tags')} className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline">criar tag</button>
             ) : (
               tags.map((t) => (
                 <button key={t.id} onClick={() => aplicarEmLote(t.id)} className="rounded-full border px-2.5 py-0.5 text-xs font-medium" style={estiloTag(t.cor)}>{t.nome}</button>
               ))
             )}
-            <button onClick={() => setSel(new Set())} className="ml-1 text-muted hover:text-content"><X className="h-4 w-4" /></button>
+            <button onClick={() => setSel(new Set())} aria-label="Limpar seleção" className="ml-1 text-muted hover:text-content"><X className="h-4 w-4" aria-hidden /></button>
           </div>
         </Card>
       )}
 
-      {contatos === null ? (
-        <div className="grid place-items-center py-20"><Spinner className="h-6 w-6" /></div>
+      {contatos === null && erroLista ? (
+        <ErroAoCarregar mensagem={erroLista} onTentar={carregar} />
+      ) : contatos === null ? (
+        <Carregando texto="Carregando os contatos…" />
       ) : contatos.length === 0 ? (
         <EmptyState icon={<Users className="h-6 w-6" />} titulo="Nenhum contato ainda" texto="Adicione um contato, importe do WhatsApp ou suba um CSV." acao={<Button onClick={() => setModal('novo')}><Plus className="h-4 w-4" /> Novo contato</Button>} />
       ) : (
@@ -455,13 +467,14 @@ export function Contatos() {
             <thead>
               <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-muted">
                 <th className="px-4 py-3 w-8">
-                  <input type="checkbox" checked={visiveis.length > 0 && sel.size === visiveis.length} onChange={toggleTodos} className="cursor-pointer accent-indigo-500" />
+                  <input type="checkbox" aria-label="Selecionar todos" checked={visiveis.length > 0 && sel.size === visiveis.length} onChange={toggleTodos} className="cursor-pointer accent-indigo-500" />
                 </th>
                 <th className="px-4 py-3 font-medium">Contato</th>
-                <th className="px-4 py-3 font-medium">Tags</th>
-                <th className="px-4 py-3 font-medium">Telefone</th>
-                <th className="px-4 py-3 text-center font-medium">Missões</th>
-                <th className="px-4 py-3 text-right font-medium">Criado</th>
+                {/* no celular só a coluna Contato (o telefone vai embaixo do nome); o resto aparece de 640 px para cima */}
+                <th className="hidden px-4 py-3 font-medium sm:table-cell">Tags</th>
+                <th className="hidden px-4 py-3 font-medium sm:table-cell">Telefone</th>
+                <th className="hidden px-4 py-3 text-center font-medium md:table-cell">Missões</th>
+                <th className="hidden px-4 py-3 text-right font-medium md:table-cell">Criado</th>
               </tr>
             </thead>
             <tbody>
@@ -471,34 +484,37 @@ export function Contatos() {
               {visiveis.map((c) => (
                 <tr key={c.id} className="border-b border-line last:border-0 hover:bg-surface2">
                   <td className="px-4 py-3">
-                    <input type="checkbox" checked={sel.has(c.id)} onChange={() => toggleSel(c.id)} className="cursor-pointer accent-indigo-500" />
+                    <input type="checkbox" aria-label={`Selecionar ${c.nome ?? '+' + c.telefone}`} checked={sel.has(c.id)} onChange={() => toggleSel(c.id)} className="cursor-pointer accent-indigo-500" />
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
                       <div className="grid h-8 w-8 place-items-center rounded-lg bg-surface2 text-xs font-semibold text-content">
                         {(c.nome ?? '#').slice(0, 2).toUpperCase()}
                       </div>
-                      <button onClick={() => setPerfil({ id: c.id, nome: c.nome })} className="group flex items-center gap-1.5 font-medium text-content hover:text-indigo-300" title="Abrir perfil (DNA) do contato">
-                        {c.nome ?? <span className="text-muted group-hover:text-indigo-300">sem nome</span>}
-                        <IdCard className="h-3.5 w-3.5 text-subtle opacity-0 transition group-hover:opacity-100" />
+                      <button onClick={() => setPerfil({ id: c.id, nome: c.nome })} className="group flex min-w-0 flex-col items-start text-left" title="Abrir o perfil do contato">
+                        <span className="flex items-center gap-1.5 font-medium text-content group-hover:text-indigo-600 dark:group-hover:text-indigo-300">
+                          {c.nome ?? <span className="text-muted">sem nome</span>}
+                          <IdCard className="h-3.5 w-3.5 text-subtle opacity-0 transition group-hover:opacity-100" aria-hidden />
+                        </span>
+                        <span className="text-xs tabular-nums text-muted sm:hidden">+{c.telefone}</span>
                       </button>
-                      {c.optOut && <span className="rounded bg-rose-500/15 px-1.5 text-[10px] font-medium text-rose-300">opt-out</span>}
+                      {c.optOut && <span className="rounded bg-rose-500/15 px-1.5 text-xs font-medium text-rose-700 dark:text-rose-300" title="Pediu para não receber mensagens">não quer receber</span>}
                     </div>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="hidden px-4 py-3 sm:table-cell">
                     <div className="flex flex-wrap items-center gap-1">
                       {c.tags.map((t) => (
-                        <span key={t.id} className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium" style={estiloTag(t.cor)}>
+                        <span key={t.id} className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium" style={estiloTag(t.cor)}>
                           {t.nome}
-                          <button onClick={() => removerTagDoContato(c.id, t.id)} className="opacity-60 hover:opacity-100"><X className="h-2.5 w-2.5" /></button>
+                          <button onClick={() => removerTagDoContato(c.id, t.id)} aria-label={`Tirar a tag ${t.nome}`} className="opacity-60 hover:opacity-100"><X className="h-2.5 w-2.5" aria-hidden /></button>
                         </span>
                       ))}
                       <AdicionarTag tags={tags} jaTem={c.tags.map((t) => t.id)} onAplicar={(tagId) => aplicarTagNoContato(c.id, tagId)} />
                     </div>
                   </td>
-                  <td className="px-4 py-3 tabular-nums text-content">+{c.telefone}</td>
-                  <td className="px-4 py-3 text-center tabular-nums text-content">{c.totalMissoes}</td>
-                  <td className="px-4 py-3 text-right text-xs text-muted">{tempoRelativo(c.criadoEm)}</td>
+                  <td className="hidden px-4 py-3 tabular-nums text-content sm:table-cell">+{c.telefone}</td>
+                  <td className="hidden px-4 py-3 text-center tabular-nums text-content md:table-cell">{c.totalMissoes}</td>
+                  <td className="hidden px-4 py-3 text-right text-xs text-muted md:table-cell">{tempoRelativo(c.criadoEm)}</td>
                 </tr>
               ))}
             </tbody>

@@ -1,0 +1,67 @@
+# Conferência a cada push e pull request: tipos, testes (unitários e de integração contra um
+# Postgres descartável) e build da API; lint, tipos e build do painel.
+# Nada aqui fala com WhatsApp, IA ou produção: os testes rodam com os dublês (src/teste/ambiente.ts).
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci-somente-teste
+          POSTGRES_DB: commagente_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U ci -d commagente_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL_TESTE: postgresql://ci:ci-somente-teste@localhost:5432/commagente_test?schema=public
+      TZ: America/Sao_Paulo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/api/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate
+      - name: Tipos
+        run: npm run typecheck
+      - name: Migrações no banco de teste
+        run: npm run test:preparar
+      - name: Testes
+        run: npm test
+      - name: Build
+        run: npm run build
+
+  painel:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/painel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/painel/package-lock.json
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Tipos e build
+        run: npm run build

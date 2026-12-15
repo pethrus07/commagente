@@ -18,6 +18,9 @@
   --color-content: var(--content);
   --color-muted: var(--muted);
   --color-subtle: var(--subtle);
+  /* cor da marca (botão principal, item ativo, foco). Texto branco sobre ela passa em AA. */
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
 }
 
 /* Dark (padrão) */
@@ -32,7 +35,11 @@
   --line-strong: #2b384c;
   --content: #e8edf5;
   --muted: #94a3b8;
-  --subtle: #5b6b82;
+  /* #5b6b82 dava 3,4:1 sobre a superfície (abaixo do AA); este dá 5,6:1 */
+  --subtle: #8794ab;
+  --accent: #4f46e5;
+  --accent-hover: #6366f1;
+  --focus: #a5b4fc;
   --scroll-thumb: #1e293b;
   --scroll-thumb-hover: #334155;
 }
@@ -48,7 +55,11 @@
   --line-strong: #d3dae5;
   --content: #0f1b2d;
   --muted: #55637a;
-  --subtle: #8a97ad;
+  /* #8a97ad dava 2,9:1 sobre branco (abaixo do AA); este dá 4,9:1 */
+  --subtle: #5f6c82;
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --focus: #4338ca;
   --scroll-thumb: #cbd5e1;
   --scroll-thumb-hover: #94a3b8;
 }
@@ -97,4 +108,60 @@ body {
 }
 .animate-pulse-dot {
   animation: pulse-dot 1.4s ease-in-out infinite;
+}
+
+/* ── Acessibilidade global ───────────────────────────────────── */
+
+/* Foco visível em tudo o que recebe teclado. Fica fora das camadas do Tailwind de propósito:
+   vence o `focus:outline-none` espalhado pelos campos. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Alvo de toque de 44 px no celular e em tela de toque (dedo não é ponteiro de mouse).
+   Checkbox e rádio ficam de fora: o alvo deles é o rótulo inteiro. */
+@media (pointer: coarse), (max-width: 767px) {
+  :where(button, [role='button'], select, a[href], input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color'])) {
+    min-height: 44px;
+  }
+  :where(button, [role='button']) {
+    min-width: 44px;
+  }
+}
+
+/* Texto só para leitor de tela (ex.: "Pular para o conteúdo" aparece ao focar). */
+.so-leitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.so-leitor:focus {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 200;
+  width: auto;
+  height: auto;
+  clip: auto;
+  clip-path: none;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #fff;
+}
+
+/* Quem pediu menos movimento no sistema não vê animação nem transição. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

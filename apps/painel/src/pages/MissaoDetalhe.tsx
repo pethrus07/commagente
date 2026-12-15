@@ -197,28 +197,34 @@ export function MissaoDetalhe({ id, onVoltar }: { id: string; onVoltar: () => vo
 
   return (
     <div className="flex h-full flex-col">
-      <div className="mb-4 flex items-center gap-3">
-        <button onClick={onVoltar} className="grid h-9 w-9 place-items-center rounded-xl bg-surface2 text-muted hover:bg-surface2 hover:text-content">
-          <ArrowLeft className="h-4 w-4" />
+      {/* topo da conversa: com quem é (primeiro), o objetivo em até 2 linhas e a situação embaixo.
+          No celular nada fica espremido ao lado do título. */}
+      <div className="mb-4 flex items-start gap-3">
+        <button onClick={onVoltar} aria-label="Voltar para as missões" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-surface2 text-muted hover:text-content">
+          <ArrowLeft className="h-4 w-4" aria-hidden />
         </button>
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-indigo-300/80">{TIPO_INFO[m.tipo]?.emoji} {TIPO_INFO[m.tipo]?.label ?? m.tipo}</p>
-          <p className="truncate font-semibold text-content">{m.objetivo}</p>
-          <p className="text-xs text-muted">{m.contato?.nome ? `${m.contato.nome} · ` : ''}+{m.contato?.telefone}</p>
+          <p className="truncate font-semibold text-content">{m.contato?.nome ?? `+${m.contato?.telefone ?? ''}`}</p>
+          <p className="line-clamp-2 text-sm text-muted">{m.objetivo}</p>
+          <p className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted">
+            <Badge className={info.badge}><Dot className={info.dot} /> {info.label}</Badge>
+            <span>{TIPO_INFO[m.tipo]?.emoji} {TIPO_INFO[m.tipo]?.label ?? m.tipo}</span>
+            {m.contato?.nome && <span>+{m.contato?.telefone}</span>}
+          </p>
         </div>
-        <Badge className={info.badge}><Dot className={info.dot} /> {info.label}</Badge>
         <button
           onClick={() => setEditando(true)}
-          className="grid h-9 w-9 place-items-center rounded-xl bg-surface2 text-muted hover:bg-surface2 hover:text-content"
+          aria-label="Editar missão"
           title="Editar missão"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-surface2 text-muted hover:text-content"
         >
-          <Pencil className="h-4 w-4" />
+          <Pencil className="h-4 w-4" aria-hidden />
         </button>
       </div>
 
       {m.estado === 'escalada' && (
         <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 sm:flex-row sm:items-center">
-          <LifeBuoy className="h-5 w-5 shrink-0 text-rose-300" />
+          <LifeBuoy className="h-5 w-5 shrink-0 text-rose-700 dark:text-rose-300" />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-rose-100">A IA escalou esta conversa pra você</p>
             <p className="text-xs text-rose-200/70">{m.motivoEscala ? `Motivo: ${m.motivoEscala}` : 'Um humano precisa assumir.'}</p>
@@ -231,7 +237,7 @@ export function MissaoDetalhe({ id, onVoltar }: { id: string; onVoltar: () => vo
 
       {m.estado !== 'escalada' && m.iaPausada && (
         <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 sm:flex-row sm:items-center">
-          <Hand className="h-5 w-5 shrink-0 text-amber-300" />
+          <Hand className="h-5 w-5 shrink-0 text-amber-700 dark:text-amber-300" />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-amber-100">Você está no controle — a IA está pausada</p>
             <p className="text-xs text-amber-200/70">Responda pelo campo abaixo. Devolva pra IA quando quiser que ela retome.</p>
@@ -245,7 +251,7 @@ export function MissaoDetalhe({ id, onVoltar }: { id: string; onVoltar: () => vo
       {m.rascunho && (
         <div className="mb-4 rounded-2xl border border-violet-500/30 bg-violet-500/10 p-4">
           <div className="mb-2 flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-violet-300" />
+            <Sparkles className="h-4 w-4 text-violet-700 dark:text-violet-300" />
             <p className="text-sm font-medium text-violet-100">Rascunho da IA — aguardando sua aprovação (co-pilot)</p>
           </div>
           <textarea
@@ -272,7 +278,7 @@ export function MissaoDetalhe({ id, onVoltar }: { id: string; onVoltar: () => vo
                 <div key={msg.id} className={cn('flex', msg.direcao === 'out' ? 'justify-end' : 'justify-start')}>
                   <div className={cn('max-w-[78%] rounded-2xl px-3.5 py-2 text-sm', msg.direcao === 'out' ? 'bg-indigo-500/90 text-white' : 'bg-surface2 text-content')}>
                     <p className="whitespace-pre-wrap break-words">{msg.conteudo}</p>
-                    <p className={cn('mt-1 text-[10px]', msg.direcao === 'out' ? 'text-indigo-100/70' : 'text-muted')}>
+                    <p className={cn('mt-1 text-[11px]', msg.direcao === 'out' ? 'text-indigo-100/70' : 'text-muted')}>
                       {hora(msg.criadaEm)}{msg.direcao === 'out' && msg.statusEnvio ? ` · ${msg.statusEnvio}` : ''}
                     </p>
                   </div>
@@ -326,20 +332,20 @@ export function MissaoDetalhe({ id, onVoltar }: { id: string; onVoltar: () => vo
           <Card className="p-4">
             <div className="mb-3 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted">Configuração</p>
               </div>
-              <button onClick={() => setEditando(true)} className="inline-flex items-center gap-1 text-xs font-medium text-indigo-400 hover:text-indigo-300">
+              <button onClick={() => setEditando(true)} className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-300">
                 <Pencil className="h-3 w-3" /> Editar
               </button>
             </div>
             <div className="space-y-3">
               <div>
-                <p className="mb-0.5 text-[11px] uppercase tracking-wide text-muted">Tom / humor</p>
+                <p className="mb-0.5 text-xs uppercase tracking-wide text-muted">Tom / humor</p>
                 <p className="text-sm text-content">{m.tom || <span className="text-subtle">Padrão (cordial e objetivo)</span>}</p>
               </div>
               <div>
-                <p className="mb-0.5 text-[11px] uppercase tracking-wide text-muted">Informações autorizadas</p>
+                <p className="mb-0.5 text-xs uppercase tracking-wide text-muted">Informações autorizadas</p>
                 {m.informacoes ? (
                   <p className="whitespace-pre-wrap text-sm leading-relaxed text-content">{m.informacoes}</p>
                 ) : (
@@ -351,19 +357,19 @@ export function MissaoDetalhe({ id, onVoltar }: { id: string; onVoltar: () => vo
               {/* Camadas configuradas (#9): campanha (herança) · DNA próprio · mídias curadas */}
               {m.campanha?.nome && (
                 <div>
-                  <p className="mb-0.5 text-[11px] uppercase tracking-wide text-muted">Campanha</p>
+                  <p className="mb-0.5 text-xs uppercase tracking-wide text-muted">Campanha</p>
                   <p className="flex items-center gap-1.5 text-sm text-content">
-                    <Megaphone className="h-3.5 w-3.5 text-indigo-400" /> {m.campanha.nome}
-                    <span className="text-[11px] text-subtle">· herda DNA e mídias dela</span>
+                    <Megaphone className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" /> {m.campanha.nome}
+                    <span className="text-xs text-subtle">· herda DNA e mídias dela</span>
                   </p>
                 </div>
               )}
               <div>
-                <p className="mb-1 text-[11px] uppercase tracking-wide text-muted">DNA desta missão</p>
+                <p className="mb-1 text-xs uppercase tracking-wide text-muted">DNA desta missão</p>
                 {m.dna && Object.keys(m.dna).length > 0 ? (
                   <div className="flex flex-wrap gap-1.5">
                     {Object.entries(m.dna).map(([chave, v]) => (
-                      <span key={chave} className="inline-flex items-center gap-1 rounded-md bg-indigo-500/12 px-2 py-0.5 text-[11px] text-indigo-200">
+                      <span key={chave} className="inline-flex items-center gap-1 rounded-md bg-indigo-500/12 px-2 py-0.5 text-xs text-indigo-200">
                         <Dna className="h-3 w-3" />
                         {CATEGORIAS_DNA.find((c) => c.chave === chave)?.titulo ?? chave}
                         <span className="text-indigo-300/70">· {v?.modo === 'combinar' ? 'combina' : 'substitui'}</span>
@@ -375,11 +381,11 @@ export function MissaoDetalhe({ id, onVoltar }: { id: string; onVoltar: () => vo
                 )}
               </div>
               <div>
-                <p className="mb-1 text-[11px] uppercase tracking-wide text-muted">Mídias disponíveis</p>
+                <p className="mb-1 text-xs uppercase tracking-wide text-muted">Mídias disponíveis</p>
                 {m.midiaIds && m.midiaIds.length > 0 ? (
                   <div className="flex flex-wrap gap-1.5">
                     {m.midiaIds.map((mid) => (
-                      <span key={mid} className="inline-flex items-center gap-1 rounded-md bg-emerald-500/12 px-2 py-0.5 text-[11px] text-emerald-200">
+                      <span key={mid} className="inline-flex items-center gap-1 rounded-md bg-emerald-500/12 px-2 py-0.5 text-xs text-emerald-200">
                         <Paperclip className="h-3 w-3" /> {nomesMidia[mid] ?? 'mídia'}
                       </span>
                     ))}
@@ -396,8 +402,8 @@ export function MissaoDetalhe({ id, onVoltar }: { id: string; onVoltar: () => vo
           {m.resultado && (
             <Card className="border-emerald-500/30 bg-emerald-500/10 p-4">
               <div className="mb-1 flex items-center gap-2">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-                <p className="text-xs font-semibold uppercase tracking-wide text-emerald-300">Resultado</p>
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">Resultado</p>
               </div>
               <p className="text-sm text-content">{m.resultado}</p>
             </Card>
@@ -405,7 +411,7 @@ export function MissaoDetalhe({ id, onVoltar }: { id: string; onVoltar: () => vo
 
           <Card className="p-4">
             <div className="mb-2 flex items-center gap-2">
-              <Sparkles className="h-3.5 w-3.5 text-indigo-400" />
+              <Sparkles className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
               <p className="text-xs font-semibold uppercase tracking-wide text-muted">Resumo (memória)</p>
             </div>
             <p className="text-sm leading-relaxed text-content">{m.resumo || <span className="text-subtle">Ainda sem resumo.</span>}</p>
@@ -413,7 +419,7 @@ export function MissaoDetalhe({ id, onVoltar }: { id: string; onVoltar: () => vo
 
           <Card className="p-4">
             <div className="mb-2 flex items-center gap-2">
-              <Brain className="h-3.5 w-3.5 text-violet-400" />
+              <Brain className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
               <p className="text-xs font-semibold uppercase tracking-wide text-muted">Fatos desta conversa</p>
             </div>
             {fatos ? (
@@ -432,10 +438,10 @@ export function MissaoDetalhe({ id, onVoltar }: { id: string; onVoltar: () => vo
 
           <Card className="p-4">
             <div className="mb-1 flex items-center gap-2">
-              <UserCircle className="h-3.5 w-3.5 text-sky-400" />
+              <UserCircle className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
               <p className="text-xs font-semibold uppercase tracking-wide text-muted">Memória do contato</p>
             </div>
-            <p className="mb-2 text-[11px] text-subtle">Persiste entre missões — o que a IA já sabe deste contato.</p>
+            <p className="mb-2 text-xs text-subtle">Persiste entre missões — o que a IA já sabe deste contato.</p>
             {memoriaContato ? (
               <div className="space-y-1.5">
                 {Object.entries(memoriaContato).map(([k, v]) => (
@@ -453,11 +459,11 @@ export function MissaoDetalhe({ id, onVoltar }: { id: string; onVoltar: () => vo
           {ehSuper && (
             <Card className="p-4">
               <div className="mb-1 flex items-center gap-2">
-                <Coins className="h-3.5 w-3.5 text-amber-400" />
+                <Coins className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted">Custo de IA</p>
-                <Badge className="ml-auto border-amber-500/30 bg-amber-500/10 text-amber-300">super-admin</Badge>
+                <Badge className="ml-auto border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300">super-admin</Badge>
               </div>
-              <p className="mb-2 text-[11px] text-subtle">Estimativa desta conversa (tokens OpenAI acumulados).</p>
+              <p className="mb-2 text-xs text-subtle">Estimativa desta conversa (tokens OpenAI acumulados).</p>
               <dl className="space-y-1.5 text-sm">
                 <Linha rotulo="Tokens (entrada)" valor={(m.tokensEntrada ?? 0).toLocaleString('pt-BR')} />
                 <Linha rotulo="Tokens (saída)" valor={(m.tokensSaida ?? 0).toLocaleString('pt-BR')} />
@@ -598,7 +604,7 @@ function EditarMissaoModal({ missao, onFechar }: { missao: Missao; onFechar: (sa
           <div>
             <label className="mb-1 block text-xs text-muted">Informações autorizadas</label>
             <textarea value={form.informacoes} onChange={(e) => setForm({ ...form, informacoes: e.target.value })} rows={4} placeholder="Preços, prazos e condições REAIS. Ex.: Plano Pro R$299/mês, entrega em 7 dias úteis." className={cn(campo, 'resize-none')} />
-            <p className="mt-1 text-[11px] leading-snug text-muted">
+            <p className="mt-1 text-xs leading-snug text-muted">
               🛡️ A IA só afirma o que estiver aqui. Fora disso, não inventa — confirma ou escala.
             </p>
           </div>

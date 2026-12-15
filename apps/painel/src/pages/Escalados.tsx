@@ -63,7 +63,7 @@ export function Escalados({ onAbrir }: { onAbrir: (id: string) => void }) {
         return (
           <Card key={m.id} className="border-rose-500/25 bg-rose-500/[0.06] p-4">
             <div className="flex items-start gap-4">
-              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-500/15 text-rose-300">
+              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-500/15 text-rose-700 dark:text-rose-300">
                 <LifeBuoy className="h-5 w-5" />
               </div>
               <div className="min-w-0 flex-1">

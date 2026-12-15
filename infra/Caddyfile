@@ -1,26 +1,57 @@
-# Caddy — reverse proxy + HTTPS automático (Let's Encrypt) para o zapagente em produção.
-# Troque "painel.seudominio.com" pelo seu domínio (registro A apontando pro IP do server).
-# Uso: apt install caddy → coloque este arquivo em /etc/caddy/Caddyfile → systemctl reload caddy
+# Caddy — proxy reverso + HTTPS automático (Let's Encrypt) para o Commagente em produção.
+# Troque "painel.seudominio.com" pelo seu domínio (registro A apontando para o IP do servidor)
+# e ajuste o caminho do painel em `root` se a pasta do projeto for outra.
+# Uso: apt install caddy → copie para /etc/caddy/Caddyfile → `caddy validate --config /etc/caddy/Caddyfile`
+#      → systemctl reload caddy
 #
 # Serve o painel (build estático) e faz proxy de /api e /webhook para a API (:3000).
-# A Evolution (:8080) NÃO é exposta aqui — fica só na rede interna (127.0.0.1).
+# A Evolution (:8080) e o Postgres (:5432) NÃO passam por aqui: ficam só em 127.0.0.1.
+# Na API, defina TRUST_PROXY=loopback (ou 1) para o limite de tentativas enxergar o IP real de quem acessa.
 
 painel.seudominio.com {
-	encode gzip
+	encode zstd gzip
 
-	# API do zapagente
-	handle /api/* {
+	# Cabeçalhos de segurança para tudo que sai por este domínio.
+	header {
+		# só HTTPS por 1 ano (o Caddy já redireciona http → https)
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		# o navegador não adivinha tipo de arquivo
+		X-Content-Type-Options "nosniff"
+		# o painel não abre dentro de outra página (clickjacking)
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), geolocation=(), payment=(), usb=(), microphone=(self)"
+		Cross-Origin-Opener-Policy "same-origin"
+		# não anuncia qual servidor atende
+		-Server
+	}
+
+	# API. `handle_path` tira o prefixo /api: o painel chama /api/missoes e a API recebe /missoes.
+	handle_path /api/* {
 		reverse_proxy localhost:3000
 	}
 
-	# webhook da Evolution (o segredo vai no caminho: /webhook/<WEBHOOK_SECRET>)
+	# Webhook da ponte de WhatsApp (o segredo vai no caminho: /webhook/<WEBHOOK_SECRET>).
+	# Sem log deste caminho: o segredo faz parte da URL.
 	handle /webhook* {
 		reverse_proxy localhost:3000
 	}
 
-	# painel React (build estático) — SPA: cai no index.html
+	# Painel React (build estático). SPA: rota desconhecida cai no index.html.
 	handle {
 		root * /root/zapagente/apps/painel/dist
+
+		# O painel só carrega script, estilo e dados deste mesmo domínio.
+		# `style-src 'unsafe-inline'`: o React escreve estilo direto no elemento em alguns pontos.
+		# `blob:` e `data:`: prévia de imagem, áudio e arquivo baixado.
+		header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+
+		# arquivos com hash no nome não mudam: cache longo. O index.html é sempre conferido.
+		@fixos path /assets/*
+		header @fixos Cache-Control "public, max-age=31536000, immutable"
+		@pagina not path /assets/*
+		header @pagina Cache-Control "no-cache"
+
 		try_files {path} /index.html
 		file_server
 	}

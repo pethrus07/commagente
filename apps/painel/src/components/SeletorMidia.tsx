@@ -12,10 +12,10 @@ import { cn } from '../lib/ui'
 // ícone conforme o tipo do arquivo (a IA/entrega envia inline conforme o mimetype)
 export function IconeMidia({ mime }: { mime: string }) {
   const c = 'h-4 w-4 shrink-0'
-  if (mime.startsWith('image/')) return <ImageIcon className={cn(c, 'text-emerald-300')} />
-  if (mime.startsWith('audio/')) return <Music className={cn(c, 'text-violet-300')} />
-  if (mime.startsWith('video/')) return <Video className={cn(c, 'text-sky-300')} />
-  return <FileText className={cn(c, 'text-amber-300')} />
+  if (mime.startsWith('image/')) return <ImageIcon className={cn(c, 'text-emerald-700 dark:text-emerald-300')} />
+  if (mime.startsWith('audio/')) return <Music className={cn(c, 'text-violet-700 dark:text-violet-300')} />
+  if (mime.startsWith('video/')) return <Video className={cn(c, 'text-sky-700 dark:text-sky-300')} />
+  return <FileText className={cn(c, 'text-amber-700 dark:text-amber-300')} />
 }
 
 /**
@@ -46,11 +46,11 @@ export function SeletorMidia({
   const alternar = (id: string) =>
     onChange(valor.includes(id) ? valor.filter((x) => x !== id) : [...valor, id])
 
-  if (carregando) return <p className="text-[11px] text-subtle">Carregando biblioteca…</p>
+  if (carregando) return <p className="text-xs text-subtle">Carregando biblioteca…</p>
 
   if (midias.length === 0)
     return (
-      <p className="text-[11px] leading-snug text-subtle">
+      <p className="text-xs leading-snug text-subtle">
         Sua biblioteca de mídia está vazia. Suba arquivos em <b>Biblioteca</b> (catálogo, tabela de
         preço, áudio, boleto…) pra poder anexá-los aqui.
       </p>
@@ -81,7 +81,7 @@ export function SeletorMidia({
           )
         })}
       </div>
-      <p className="flex items-start gap-1.5 text-[11px] leading-snug text-muted">
+      <p className="flex items-start gap-1.5 text-xs leading-snug text-muted">
         <Paperclip className="mt-0.5 h-3 w-3 shrink-0" />
         {nenhum
           ? (dica ??
